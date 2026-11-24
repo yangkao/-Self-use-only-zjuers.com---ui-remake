@@ -198,10 +198,11 @@
    const saved=await chrome.storage.local.get(['preferences','update1Themes','update1Greeting','navigationState','privateConfig','update2ImportBackup','widgetState']);
    if(action==='portable-export')return HomePortable.exportConfig(saved);
    if(action==='portable-backup')return saved.update2ImportBackup||null;
-   if(!['portable-import','portable-restore'].includes(action))throw E.problem('未知配置操作');
+   if(!['portable-check','portable-import','portable-restore'].includes(action))throw E.problem('未知配置操作');
    const file=action==='portable-restore'?saved.update2ImportBackup:message.data;
    if(!file)throw E.problem('暂无导入前副本');
    let update;try{update=HomePortable.prepare(saved,file);}catch(error){throw E.problem(error.message);}
+   if(action==='portable-check')return {valid:true};
    // Validate everything before any mutation; snapshot and replacement share one storage write.
    cancel('weather');await writes;
    const entries=structuredClone(store.entries);for(const key of weatherKeys)delete entries[key];

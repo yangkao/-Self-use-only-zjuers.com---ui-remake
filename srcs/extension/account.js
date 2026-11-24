@@ -22,6 +22,7 @@ async function load() {
   $('host').value=config.host;
   $('key').placeholder=config.weatherConfigured?'已保存，留空保留原 Key':'填写 API Key';
   $('selectedLocation').textContent=config.location?`已选：${config.location.adm1} ${config.location.adm2} ${config.location.name}`:'尚未选择地点';
+  indicateLocationStep(config.weatherConfigured&&!config.location);
   $('campusStatus').textContent=config.campusConfigured?'已保存凭据，可自动连接':'尚未配置校内账户';
   const snapshot=await call('snapshot');
   if(config.campusConfigured)$('campusStatus').textContent+='\n'+stateText(snapshot);
@@ -33,27 +34,41 @@ async function run(area,task,{interrupt=false}={}) {
   const operation={busy:true};operations.set(area,operation);
   HomeFrameState.busy(area,true);
   const output=$(area),buttons=[...output.closest('section').querySelectorAll('button')].filter(b=>b.id!=='logout'&&b.id!=='clearWeather');
-  buttons.forEach(b=>b.disabled=true);output.classList.remove('is-error');output.textContent='正在处理…';
-  try{const text=await task();if(operations.get(area)===operation&&text)output.textContent=text;}
-  catch(error){if(operations.get(area)===operation){output.classList.add('is-error');output.textContent=error.message;}}
+  const focused=document.activeElement;
+  buttons.forEach(b=>b.disabled=true);output.classList.remove('is-error');HomeControls.feedback(output,'正在处理…');
+  try{const result=await task();if(operations.get(area)===operation&&result){
+    HomeControls.feedback(output,result.text??result,result.tone??'success');
+  }}
+  catch(error){if(operations.get(area)===operation){output.classList.add('is-error');HomeControls.feedback(output,error.message,'error');}}
   finally{operation.busy=false;if(operations.get(area)===operation){buttons.forEach(b=>b.disabled=false);HomeFrameState.busy(area,false);}}
+  if(buttons.includes(focused)&&document.hasFocus()&&document.activeElement===document.body)focused.focus({preventScroll:true});
+}
+function guard(trigger,text,task,label){
+ HomeControls.confirmAction(trigger,text,task,{label});
+}
+function indicateLocationStep(value){
+ const trigger=$('cityForm').querySelector('button');
+ trigger?.classList.toggle('source-next-step',value);
+ if(value)$('selectedLocation').textContent='天气凭据已保存，请查询并选择显示地点。';
 }
 $('campusForm').addEventListener('submit',event=>{
   event.preventDefault();
   void run('campusStatus',async()=>{
     await call('save-campus',{username:$('username').value,password:$('password').value});
     $('password').value='';
-    return stateText(await call('refresh',{keys:['courses','assignments','exams'],force:true}));
+    const result=await call('refresh',{keys:['courses','assignments','exams'],force:true});
+    return {text:'校内账户已保存。\n'+stateText(result),tone:['courses','assignments','exams'].some(key=>result.entries[key]?.status==='error')?'info':'success'};
   });
 });
 $('login').addEventListener('click',()=>void run('campusStatus',async()=>stateText(await call('refresh',{keys:['courses','assignments','exams'],force:true}))));
-$('logout').addEventListener('click',()=>void run('campusStatus',async()=>{
+$('logout').addEventListener('click',()=>guard($('logout'),'将清除本扩展保存的校内账户和缓存，并停止自动登录。',()=>void run('campusStatus',async()=>{
   await call('logout');$('username').value='';$('password').value='';
   return '已清除本扩展的凭据和校内缓存，停止自动登录。其他网页的登录状态不受影响。';
-},{interrupt:true}));
+},{interrupt:true}),'退出并清除'));
 $('weatherForm').addEventListener('submit',event=>{
   event.preventDefault();void run('weatherStatus',async()=>{
-    await call('save-weather',{host:$('host').value,key:$('key').value});$('key').value='';
+    const result=await call('save-weather',{host:$('host').value,key:$('key').value});$('key').value='';
+    indicateLocationStep(!result.config?.location);
     return '天气凭据已保存，请查询并选择地点。';
   });
 });
@@ -63,7 +78,7 @@ $('cityForm').addEventListener('submit',event=>{
     for(const location of items) {
       const button=document.createElement('button');button.type='button';button.textContent=`${location.adm1} · ${location.adm2} · ${location.name}`;
       button.addEventListener('click',()=>void run('weatherStatus',async()=>{
-        await call('select-location',{location});$('selectedLocation').textContent=`已选：${button.textContent}`;
+        await call('select-location',{location});$('selectedLocation').textContent=`已选：${button.textContent}`;indicateLocationStep(false);
         const state=await call('refresh',{keys:['now','daily','rain'],force:true});
         return ['now','daily','rain'].map((key,index)=>`${['实时','每日','降水'][index]}：${state.entries[key]?.status==='ready'?'已连接':state.entries[key]?.error||'等待获取'}`).join('\n');
       }));$('locations').append(button);
@@ -71,15 +86,15 @@ $('cityForm').addEventListener('submit',event=>{
     return items.length?'请选择匹配的地点。':'没有找到地点，请换一个名称。';
   });
 });
-$('clearWeather').addEventListener('click',()=>void run('weatherStatus',async()=>{
+$('clearWeather').addEventListener('click',()=>guard($('clearWeather'),'将清除天气 API 凭据、显示地点和缓存。需要重新配置才能继续显示天气。',()=>void run('weatherStatus',async()=>{
   await call('clear-weather');$('key').value='';$('host').value='';$('locations').replaceChildren();$('selectedLocation').textContent='尚未选择地点';
-  return '天气配置及缓存已清除。';
-},{interrupt:true}));
+  indicateLocationStep(false);return '天气配置及缓存已清除。';
+},{interrupt:true}),'清除天气配置'));
 load().catch(error=>{$('campusStatus').textContent=error.message;});
 
 const selectedSection=new URL(location.href).searchParams.get('section');if(selectedSection)document.querySelectorAll('[data-source]').forEach(e=>e.hidden=e.dataset.source!==selectedSection);
 $('webvpnForm').onsubmit=e=>{e.preventDefault();void run('vpnStatus',async()=>{await call('save-webvpn',{username:$('vpnUsername').value,password:$('vpnPassword').value});$('vpnPassword').value='';return 'WebVPN 凭据已保存。'+(await call('webvpn-connect')).status.replace('ready','已连接。');});};
-$('clearVpn').onclick=()=>void run('vpnStatus',async()=>{await call('clear-webvpn');$('vpnUsername').value='';$('vpnPassword').value='';return 'WebVPN 凭据已清除。';});
+$('clearVpn').onclick=()=>guard($('clearVpn'),'将清除本扩展保存的独立 WebVPN 凭据。再次使用时需要重新填写。',()=>void run('vpnStatus',async()=>{await call('clear-webvpn');$('vpnUsername').value='';$('vpnPassword').value='';return 'WebVPN 凭据已清除。';}),'清除凭据');
 
 $('connectVpn').onclick=()=>void run('vpnStatus',async()=>{await call('webvpn-connect');return 'WebVPN 已连接。';});
 let cc98Timer,cc98Busy=false;
@@ -90,5 +105,5 @@ $('cc98Form').onsubmit=e=>{e.preventDefault();void run('cc98Status',async()=>{cc
 $('cc98Authorize').onclick=()=>void run('cc98Status',async()=>{const d=await call('cc98-start');cc98Device(d);return '请打开验证链接并输入设备代码。此页会自动检查授权结果。';});
 $('cc98Poll').onclick=()=>{clearTimeout(cc98Timer);void cc98Poll();};
 $('cc98Refresh').onclick=()=>void run('cc98Status',async()=>{await call('refresh',{keys:['cc98'],force:true});await cc98Load();return $('cc98Status').textContent;});
-$('cc98Forget').onclick=()=>void run('cc98Status',async()=>{cc98Device(null);await call('cc98-forget');return '已清除本机令牌。CC98 服务端授权可在原站管理。';});
+$('cc98Forget').onclick=()=>guard($('cc98Forget'),'将清除本机 CC98 令牌。之后需要重新授权才能查看个人信息。',()=>void run('cc98Status',async()=>{cc98Device(null);await call('cc98-forget');return '已清除本机令牌。CC98 服务端授权可在原站管理。';}),'清除本机令牌');
 window.addEventListener('pagehide',()=>clearTimeout(cc98Timer),{once:true});

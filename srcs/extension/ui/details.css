@@ -32,3 +32,5 @@
 .detail-overlay.is-closing{pointer-events:none;animation:detail-shade-out var(--visual-detailDuration,200ms) ease both}.detail-overlay.is-closing .detail-shell{animation:detail-shell-out var(--visual-detailDuration,200ms) ease both}
 @keyframes detail-shade-in{from{opacity:0}to{opacity:1}}@keyframes detail-shade-out{to{opacity:0}}@keyframes detail-shell-in{from{transform:translateY(8px) scale(.97)}to{transform:none}}@keyframes detail-shell-out{to{transform:translateY(8px) scale(.97)}}
 @media(prefers-reduced-motion:reduce){.detail-overlay,.detail-shell{animation:none!important}}
+
+.detail-close svg{width:23px;height:23px;vertical-align:middle}

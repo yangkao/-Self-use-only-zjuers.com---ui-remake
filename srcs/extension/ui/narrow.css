@@ -1,0 +1,339 @@
+.narrow-home-actions,
+.narrow-overview-tabs,
+.narrow-settings-label,
+.narrow-directory,
+.narrow-widget-label,
+.narrow-widget-chevron {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .app {
+    --narrow-gutter: clamp(12px, 4.1vw, 20px);
+  }
+
+  .app .greeting {
+    top: 12px;
+    border: 0;
+  }
+
+  .app > .topbar,
+  .app .secondary-view > .topbar {
+    display: block;
+    min-height: 0;
+    padding: 76px var(--narrow-gutter) 0;
+  }
+
+  .app .secondary-view > .topbar { padding-top: 52px; }
+  .app .topbar .topbar-caption { top: 48px; right: var(--narrow-gutter); }
+  .app .secondary-view .topbar-caption { top: 52px; }
+  .app .header-line { gap: 12px; }
+
+  .app .clock-wrap {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .app .clock-wrap time,
+  .app .clock-wrap #date {
+    font-size: min(var(--visual-clockSize, 25px), clamp(19px, 6.4vw, 25px)) !important;
+    white-space: nowrap;
+  }
+
+  .app .freshman-guide {
+    position: static;
+    margin-left: auto;
+    min-height: 36px;
+  }
+
+  .app .search-shell,
+  .app .search-shell > :is(input, button) {
+    min-height: 44px;
+  }
+
+  .app .search-shell input {
+    border: 0;
+    box-shadow: none;
+  }
+
+  .app .search-shell input:is(:hover, :focus) { box-shadow: var(--soft-hover) !important; }
+  .app .search-shell input:focus-visible { box-shadow: var(--soft-focus) !important; }
+  .app .search-shell > button:focus-visible { outline: none; box-shadow: var(--soft-focus); }
+  .app .engine-menu { border-color: transparent; }
+
+  .app .main-inner {
+    margin-inline: auto;
+    padding: 8px var(--narrow-gutter) 28px;
+    padding-right: var(--narrow-gutter) !important;
+  }
+
+  .narrow-home-actions,
+  .narrow-overview-tabs {
+    display: grid;
+    gap: 6px;
+  }
+
+  .narrow-home-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 13px;
+  }
+
+  .app :is(.narrow-action, .settings-trigger) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(3px, 1.1vw, 6px);
+    min-height: 44px;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--visual-radius, 8px);
+    background: transparent;
+    color: var(--theme-text);
+    font: inherit;
+    font-size: clamp(12px, 3.3vw, 14px);
+    white-space: nowrap;
+    outline: none;
+  }
+
+  .narrow-action svg,
+  .app .settings-trigger svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+  }
+
+  .app .narrow-home-actions .narrow-action {
+    background: color-mix(in srgb, var(--theme-panel) 44%, transparent);
+  }
+
+  .app .narrow-action:disabled { opacity: .5; }
+  .app :is(.narrow-action, .settings-trigger):hover:enabled,
+  .app .narrow-action[aria-pressed="true"] {
+    background: var(--soft-fill);
+  }
+
+  .app :is(.narrow-action, .settings-trigger):focus-visible {
+    outline: 0;
+    box-shadow: var(--soft-focus) !important;
+  }
+
+  .app .section-line { opacity: .42; }
+
+  .app .section-header .collapse-button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 50px;
+    width: 50px;
+    height: 50px;
+    border: 0;
+    border-radius: var(--visual-radius, 8px);
+    background: color-mix(in srgb, var(--theme-panel) 38%, transparent);
+    color: var(--theme-text);
+  }
+
+  .app .section-header .collapse-button svg { width: 28px; height: 28px; }
+  .app .section-header .collapse-button:focus-visible { outline: 0; }
+
+  .app .cards-grid { grid-template-columns: minmax(0, 1fr); }
+  .app :is(.nav-card, .info-card) { min-width: 0; border-color: transparent; }
+  .app .link-grid,
+  .app .nav-card.wide .link-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px 6px;
+  }
+
+  .app .link-grid a {
+    align-content: center;
+    min-height: 44px;
+    padding-inline: 3px;
+    border-color: transparent;
+  }
+  .app .link-grid:not(.is-editing *) a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app .main-inner > .widget-rail:not(.is-widget-editing) { display: none; }
+  .app :is(.main-inner, .widget-sheet) > .widget-rail {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .app .main-inner .widget-rail.is-widget-editing { margin-bottom: 16px; }
+  .app .main-inner .widget-rail.is-widget-editing .nav-edit-bar { display: block; min-height: 44px; }
+  .app .main-inner .widget-rail .nav-edit-detail { display: flex; padding: 0; }
+  .app .main-inner .widget-rail .nav-edit-label,
+  .app .main-inner .widget-rail .nav-edit-toggle { display: none; }
+  .app .main-inner .widget-rail .nav-edit-add,
+  .app .widget-edit-actions button { width: 44px; height: 44px; flex-basis: 44px; }
+
+  .app .widget-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 78dvh;
+    margin: 0;
+    padding: 0 var(--narrow-gutter) max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--theme-panel);
+    color: var(--theme-text);
+    font: inherit;
+    box-shadow: 0 -12px 40px color-mix(in srgb, var(--theme-shadow) 30%, transparent);
+  }
+
+  .widget-sheet::backdrop {
+    background: color-mix(in srgb, var(--theme-background) 68%, transparent);
+  }
+
+  .widget-sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0 4px;
+    background: var(--theme-panel);
+  }
+
+  .widget-sheet-header h2 { margin: 0; font-size: 19px; font-weight: 500; }
+  .widget-sheet-header button { min-width: 44px; }
+  .widget-sheet .nav-edit-bar,
+  .widget-sheet .widget-pagination { display: none; }
+  .widget-sheet .widget-list { gap: 3px; }
+  .widget-empty { padding: 8px; color: var(--theme-muted); }
+
+  .app .widget-sheet .widget-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+
+  .app .widget-sheet .widget-button {
+    order: 0;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    min-height: 50px;
+    margin: 0;
+    padding: 8px 12px;
+  }
+
+  .app .widget-sheet .widget-button > svg { width: 23px; height: 23px; color: var(--theme-accent); }
+  .app .widget-sheet .widget-button::after { content: none; }
+  .app .widget-sheet .widget-button[aria-expanded="true"]:not(:is(:hover, :focus-visible))::before { opacity: 0; }
+  .narrow-widget-label { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .narrow-widget-label small { color: var(--theme-muted); }
+  .narrow-widget-label small:empty { display: none; }
+  .narrow-widget-chevron { display: grid; place-items: center; rotate: -90deg; }
+  .narrow-widget-chevron svg { width: 17px; height: 17px; }
+  [aria-expanded="true"] > .narrow-widget-chevron { rotate: 0deg; }
+
+  .app .widget-sheet .widget-detail {
+    display: none;
+    padding: 0 12px 8px 45px;
+    transform: none;
+  }
+
+  .app .widget-sheet .is-open > .widget-detail { display: block; }
+  .widget-sheet .widget-detail .widget-copy > :is(strong, small, .widget-exam-name) { display: none; }
+  .widget-sheet .widget-entry { min-height: 44px; }
+  .widget-sheet .widget-entries { padding: 0; }
+  .widget-sheet button.widget-detail { min-height: 44px; }
+  .widget-sheet button.widget-detail::after { content: '查看详情'; }
+
+  .app .secondary-view > .secondary-inner {
+    min-height: 0;
+    padding: 10px var(--narrow-gutter) 24px;
+  }
+
+  .app .secondary-heading {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: start;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .app .secondary-heading .settings-trigger { grid-area: 1 / 2; width: auto; height: auto; }
+  .narrow-settings-label { display: inline; }
+  .narrow-overview-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 12px; }
+  .app .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .app .forecast-day > span:first-child { white-space: nowrap; }
+  .app .card-controls .small-action { min-width: 44px; min-height: 44px; }
+
+  .app .settings-panel {
+    inset: 0;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app .settings-content {
+    min-width: 0;
+    padding: 10px 24px 32px;
+    scroll-padding-top: 68px;
+  }
+
+  .app .settings-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-bottom: 22px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 0;
+    background: var(--theme-panel);
+  }
+
+  .settings-header > div { grid-area: 2 / 1 / 3 / -1; }
+  .app .settings-header .narrow-directory { justify-self: start; }
+  .app .settings-close { grid-area: 1 / 2; min-width: 44px; min-height: 44px; }
+  .app .settings-header h2 { font-size: 23px; }
+  .app .settings-content .theme-gallery { grid-template-columns: minmax(0, 1fr); }
+  .app .settings-panel:not(.directory-open) .settings-nav { display: none; }
+
+  .app .settings-panel .settings-nav {
+    position: absolute;
+    z-index: 3;
+    top: 64px;
+    left: 24px;
+    width: min(180px, 85%);
+    max-height: calc(100% - 64px);
+    overflow: auto;
+    padding: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--theme-panel);
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--theme-shadow) 30%, transparent);
+  }
+
+  .app .settings-nav :is(.settings-brand, .settings-nav-label, .settings-nav-foot, .settings-subsections) { display: none; }
+  .app .settings-nav .settings-tree-group { border-left: 0; }
+  .app .settings-nav .settings-category { min-height: 44px; border: 0; }
+  .app .settings-nav .settings-category::after { display: none; }
+  .app .calendar-day.today:not(.selected) { background: var(--soft-fill); }
+  .app :is(.secondary-view, .settings-panel, .widget-sheet, .widget-popover, .detail-overlay, .nav-editor-overlay)
+    :is(button, input, textarea, select, a, .forecast-day) { border-color: transparent !important; }
+  .app :is(.settings-close, .small-action, .widget-edit-actions button):focus-visible {
+    outline: none;
+    box-shadow: var(--soft-focus) !important;
+  }
+}

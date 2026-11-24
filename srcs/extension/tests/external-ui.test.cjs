@@ -1,14 +1,38 @@
 ﻿const {test}=require('node:test');const assert=require('node:assert/strict');
 const UI=require('../ui/external.js');
 
-test('weather C uses three deep cloud layers, separate fog bands and original MVP geometry',()=>{
- const node=tag=>({tag,attributes:{},children:[],classList:{add(){}},setAttribute(k,v){this.attributes[k]=String(v);},append(n){this.children.push(n);}});
- global.document={createElementNS:(_,tag)=>node(tag)};
+test('weather renders distinct official symbols for daylight, night and precipitation',()=>{
+ require('../ui/icons.js');
+ const node=()=>({attributes:{},classList:{add(){}},setAttribute(k,v){this.attributes[k]=String(v);},append(){}});
+ global.document={createElementNS:node};
  try{
-  const rainy=UI.weatherIcon('小雨','305',true),rects=rainy.children.filter(x=>x.tag==='rect');assert.equal(rects.length,3);assert.equal(Math.max(...rects.map(x=>+x.attributes.y + +x.attributes.height))-Math.min(...rects.map(x=>+x.attributes.y)),75);
-  assert.equal(UI.weatherIcon('薄雾','500',true).children.filter(x=>x.tag==='rect').length,3);
-  assert.equal(UI.weatherIcon('雾','501',true).children.filter(x=>x.tag==='rect').length,4);
-  const cloudy=UI.weatherIcon('多云','101',true);assert.equal(cloudy.attributes.viewBox,'0 0 150 120');assert.equal(cloudy.children[0].attributes.r,'38');assert.equal(cloudy.children.at(-1).attributes.width,'102');
+  for(const [label,code,daytime,symbol] of [
+   ['多云',101,true,'partly_cloudy_day'],['多云',151,false,'partly_cloudy_night'],
+   ['晴',100,true,'clear_day'],['晴',150,false,'clear_night'],['阴',104,true,'cloud'],
+   ['薄雾',500,true,'mist'],['雾',501,true,'foggy'],['小雨',305,true,'rainy'],
+   ['暴雨',310,true,'rainy_heavy'],['雷阵雨',302,true,'thunderstorm'],
+   ['小雪',400,true,'snowing'],['雨夹雪',404,true,'rainy_snow']
+  ]){
+   const rendered=UI.weatherIcon(label,code,daytime);
+   assert.equal(rendered.attributes['data-material-symbol'],symbol,label);
+   assert.match(rendered.innerHTML,/<path[^>]+d="[^"]+"/);
+  }
+ }finally{delete global.document;delete global.HomeIcons;}
+});
+
+test('large weather illustration retains the original day and night cloud geometry',()=>{
+ const node=tag=>({tag,attributes:{},children:[],classList:{add(){}},setAttribute(key,value){this.attributes[key]=String(value);},append(child){this.children.push(child);}});
+ global.document={createElementNS:(_namespace,tag)=>node(tag)};
+ try{
+  assert.equal(typeof UI.weatherIllustration,'function');
+  const day=UI.weatherIllustration('多云',101,true);
+  assert.equal(day.attributes.viewBox,'0 0 150 120');
+  assert.deepEqual(day.children.map(part=>part.tag),['circle','rect','rect','rect']);
+  assert.equal(day.children[0].attributes.r,'38');
+  const night=UI.weatherIllustration('多云',151);
+  assert.equal(night.attributes.viewBox,'0 0 160 120');
+  assert.deepEqual(night.children.map(part=>part.tag),['path','rect','rect','rect']);
+  assert.equal(night.children[0].attributes.transform,'translate(22 -3)');
  }finally{delete global.document;}
 });
 

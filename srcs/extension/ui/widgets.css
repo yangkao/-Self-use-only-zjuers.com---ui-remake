@@ -13,7 +13,7 @@
 .widget-row .widget-button:hover{transform:none;background:transparent}.widget-button[aria-pressed=true]{color:var(--theme-accent)}
 .widget-row .widget-button{position:relative;isolation:isolate}
 .widget-row .widget-button::before{content:"";position:absolute;inset:4px;border-radius:8px;background:color-mix(in srgb,var(--theme-text) 16%,transparent);opacity:0;z-index:-1;transition:opacity .16s ease}
-.widget-row .widget-button::after{content:"";position:absolute;right:0;top:1px;width:11px;height:11px;background:var(--theme-text);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 2h8v2l-1 1v5l4 4v2h-6v6h-2v-6H5v-2l4-4V5L8 4Z'/%3E%3C/svg%3E") center/contain no-repeat;opacity:0;transform:translateY(2px);transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.widget-row .widget-button::after{content:"";position:absolute;right:0;top:1px;width:11px;height:11px;background:var(--theme-text);mask:url(../assets/material-push-pin.svg) center/contain no-repeat;opacity:0;transform:translateY(2px);transition:opacity .16s ease,transform .16s ease;pointer-events:none}
 .widget-row .widget-button[aria-pressed=true]::before,.widget-row .widget-button[aria-pressed=true]::after{opacity:1}
 .widget-row .widget-button[aria-pressed=true]::after{transform:none}
 .widget-row .widget-button:focus-visible{outline:2px solid var(--theme-text);outline-offset:1px}
@@ -93,3 +93,7 @@
 .widget-exam-name{display:block;font-size:13px;line-height:1.5;margin-top:5px;color:var(--theme-text)}
 
 .widget-multi .widget-exam-name{padding:3px 7px 0 10px}
+
+.widget-cache svg{width:12px;height:12px;vertical-align:middle}
+.widget-quick svg,.widget-pagination button svg{width:16px;height:16px;vertical-align:middle}
+.widget-popover input[type=datetime-local]::-webkit-calendar-picker-indicator{width:16px;height:16px;background:currentColor;mask:url(../assets/material-calendar-month.svg) center/contain no-repeat}

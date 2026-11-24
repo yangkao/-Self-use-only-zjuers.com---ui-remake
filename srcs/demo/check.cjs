@@ -20,13 +20,158 @@ let server,edge,cdp;const result={demo:path.relative(root,demoDir),requests:[]};
  await wait("document.documentElement.dataset.demoReady==='true'");
  const q="document.getElementById('zjuers-personal-host').shadowRoot";
  const run=code=>cdp.eval(`(async()=>{const r=${q};${code}})()`);
+ const screenshot=async name=>{await delay(300);const shot=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(shot.data,'base64'));};
+ if(process.argv.includes('--ui-update')){
+  const failures=[];
+  const check=async (name,code)=>{if(!await run(code))failures.push(name);};
+  const key=name=>run(`(r.activeElement||r.querySelector('.app')).dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(name)},bubbles:true,cancelable:true}))`);
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await wait('innerWidth===1440');
+  await run("const a=[...r.querySelectorAll('.link-grid a[data-tip]')].find(e=>{const b=e.getBoundingClientRect();return b.left>180&&b.right<innerWidth-180&&b.bottom<innerHeight});a.focus({preventScroll:true})");
+  await delay(250);
+  await check('tooltip is centered on the navigation item', "const a=r.activeElement.getBoundingClientRect(),n=r.querySelector('.nav-tooltip'),p=n.getBoundingClientRect();return p.width>0&&Math.abs((a.left+a.right-p.left-p.right)/2)<2&&getComputedStyle(n).pointerEvents!=='none'");
+  await key('Escape');
+  await check('Escape closes tooltip and keeps focus', "return r.querySelector('.nav-tooltip').getAttribute('aria-hidden')==='true'&&r.activeElement.matches('.link-grid a')");
+  await check('no new wide homepage overview entry', "return r.getElementById('narrowOverview').getBoundingClientRect().width===0");
+  await check('search placeholder is subdued but remains visible', "const a=Number(getComputedStyle(r.getElementById('searchInput'),'::placeholder').opacity);return a>=.5&&a<1");
+  await run("r.getElementById('mainView').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));r.getElementById('settingsTrigger').click()");
+  await delay(400);
+  await check('expanded desktop directory has a visible emphasis line', "const s=getComputedStyle(r.querySelector('.settings-tree-group.expanded'));return parseFloat(s.borderLeftWidth)>0&&s.borderLeftColor!=='rgba(0, 0, 0, 0)'");
+  await run("r.getElementById('settingsClose').click()");
+  await check('settings slides out while still modal', "const p=r.getElementById('settingsPanel');return p.matches(':modal')&&p.getAnimations().some(a=>a.transitionProperty==='transform')");
+  await wait(`!${q}.getElementById('settingsPanel').open`);
+  await check('settings restores focus when slide finishes', "return r.activeElement===r.getElementById('settingsTrigger')");
+  await check('overview has no dedicated return button', "return ![...r.getElementById('secondaryView').querySelectorAll('button')].some(b=>b.textContent.trim()==='返回首页')");
+  await check('wallpaper controls show no separate pause button', "return !r.querySelector('.wallpaper-motion-button')&&!!r.querySelector('.theme-audio-control button')");
+  await key('Escape');
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await wait('innerWidth===390');
+  await run("r.getElementById('narrowOverview').click();r.querySelector('[data-overview-tab=courses]').click()");
+  await wait(`${q}.querySelector('.schedule-card .course-row')`);
+  await run("r.querySelector('.calendar-toggle').click()");
+  await delay(250);
+  await check('calendar fits and initially focuses the selected date', "const p=r.querySelector('.calendar-panel'),b=p.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&p.contains(r.activeElement)&&r.activeElement.getAttribute('aria-pressed')==='true'");
+  await key('ArrowRight');
+  await check('calendar arrow navigation', "return !!r.activeElement?.matches('.calendar-day[tabindex=\"0\"]:not(.selected)')");
+  await run("r.activeElement?.click()");
+  await check('selecting a date restores the trigger', "return r.activeElement===r.querySelector('.calendar-toggle')&&r.querySelector('.calendar-toggle').getAttribute('aria-expanded')==='false'");
+  await run("r.querySelector('[data-overview-tab=exams]').click();r.querySelector('.exam-card .small-action').click()");
+  await check('range changes announce the selected filter and animate', "const a=r.querySelector('.exam-card');return a.querySelector('.card-filter-label').textContent.includes('全部未来考试')&&a.getAnimations({subtree:true}).length>0");
+  await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await run("r.querySelector('.exam-card .small-action').click()");
+  await check('range changes skip animation with reduced motion', "const a=r.querySelector('.exam-card');return a.querySelector('.card-filter-label').textContent.includes('14 天')&&!a.getAnimations({subtree:true}).length");
+  await run("r.getElementById('settingsTrigger').click();const p=r.querySelector('.settings-content');p.scrollTop=p.scrollHeight");
+  await check('settings header remains available after scrolling', "const b=r.getElementById('settingsClose').getBoundingClientRect(),d=r.getElementById('settingsDirectory').getBoundingClientRect();return b.top>=0&&d.top>=0&&b.bottom<innerHeight");
+  await check('settings uses a modal surface', "return r.getElementById('settingsPanel').matches(':modal')");
+  await run("r.getElementById('settingsDirectory').click();r.querySelector('[data-category=theme]').click()");
+  await delay(150);
+  const focusedSave=await run("const b=r.querySelector('[data-custom-action=save]');b.focus();return r.activeElement===b");
+  if(!focusedSave)throw Error(JSON.stringify(await run("const p=r.getElementById('settingsPanel'),b=r.querySelector('[data-custom-action=save]');return {modal:p.matches(':modal'),panelVisibility:getComputedStyle(p).visibility,saveVisibility:getComputedStyle(b).visibility,saveWidth:b.offsetWidth,active:r.activeElement?.id,document:document.activeElement?.localName};")));
+  await run("r.activeElement.click()");
+  await wait(`[...${q}.querySelectorAll('.custom-message')].some(m=>m.textContent.includes('保存在本机'))`);
+  await check('save feedback is next to its controls and focus is restored', "const b=r.activeElement,s=b?.closest('.settings-section');return b?.dataset.customAction==='save'&&s?.querySelector('.custom-message')?.textContent.includes('保存在本机')");
+  if(failures.includes('save feedback is next to its controls and focus is restored'))console.error(JSON.stringify(await run("const b=r.activeElement;return {focus:b?.outerHTML?.slice(0,175),messages:[...r.querySelectorAll('.custom-message')].map(m=>[m.closest('section')?.querySelector('h3')?.textContent,m.textContent]).filter(x=>x[1])};")));
+  for(let i=0;i<6;i++){
+   await cdp.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
+   await cdp.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
+  }
+  await check('modal focus stays away from the Demo toolbar', "return !document.activeElement?.closest('.demo-toolbar')&&!!r.activeElement?.closest('#settingsPanel')");
+  const videoFlag=process.argv.indexOf('--motion-file');
+  if(videoFlag>=0){
+   const file=fs.realpathSync(path.resolve(root,process.argv[videoFlag+1]||''));
+   if(!file.startsWith(path.join(root,'temp')+path.sep)||path.extname(file)!=='.webm'||fs.statSync(file).size>100_000)
+    throw Error('Expected a short synthetic WebM under the project temp directory');
+   const encoded=JSON.stringify(fs.readFileSync(file).toString('base64'));
+   await wait(`${q}.querySelector('.wallpaper-editor-frame')?.contentDocument?.getElementById('file')`);
+   await run(`
+    const input=r.querySelector('.wallpaper-editor-frame').contentDocument.getElementById('file');
+    const sample=new File([Uint8Array.from(atob(${encoded}),c=>c.charCodeAt(0))],'motion-check.webm',{type:'video/webm'});
+    const files=new DataTransfer();files.items.add(sample);
+    input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+   `);
+   await wait(`${q}.querySelector('.wallpaper video')?.readyState>=2`);
+   await check('video wallpaper starts paused and has only a sound control', "return r.querySelector('.wallpaper video').paused&&r.querySelectorAll('.theme-audio-control button').length===1");
+   await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+   await wait(`!${q}.querySelector('.wallpaper video').paused`);
+   await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+   await wait(`${q}.querySelector('.wallpaper video').paused`);
+  }
+  await run("r.getElementById('settingsClose').click()");
+  await check('reduced motion closes settings immediately', "return !r.getElementById('settingsPanel').open");
+  if(failures.length||cdp.errors.length)throw Error(JSON.stringify({failures,exceptions:cdp.errors}));
+  console.log(JSON.stringify({directory,uiUpdate:'passed',video:videoFlag>=0?'passed':'skipped',errors:cdp.errors}));
+  return;
+ }
+ if(process.argv.includes('--narrow')){
+  const viewport=(width,mobile=true)=>cdp.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile});
+  const check=async(name,code)=>{if(!await run(code))throw Error('Narrow layout: '+name);(result.narrow??=[]).push(name);};
+  const tap=async selector=>{
+   const point=await run(`const b=r.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};`);
+   await cdp.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   await cdp.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await viewport(390);
+  await cdp.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await wait(`${q}.querySelectorAll('.widget-list .widget-row').length>=4`);
+  await check('three matching home actions on the same row',`
+   const buttons=[...r.querySelectorAll('.narrow-home-actions button')];
+   const boxes=buttons.map(b=>b.getBoundingClientRect()),styles=buttons.map(b=>getComputedStyle(b));
+   return buttons.length===3&&buttons.every(b=>b.firstElementChild.matches('svg'))&&boxes.every(b=>b.height>=44&&b.top===boxes[0].top&&Math.abs(b.width-boxes[0].width)<1)
+    &&styles.every(s=>s.borderTopWidth==='0px'&&s.backgroundColor===styles[0].backgroundColor);
+  `);
+  await check('three navigation entries per row and 50px folding controls',`
+   const fold=r.querySelector('.collapse-button'),box=fold.getBoundingClientRect();
+   return box.width===50&&box.height===50&&[...r.querySelectorAll('.link-grid')].every(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length===3);
+  `);
+  await screenshot('narrow-home');
+  await tap('.collapse-button');
+  await check('collapse hides links from focus', "const s=r.querySelector('.nav-section');return s.classList.contains('is-collapsed')&&s.querySelector('.collapse-region').inert");
+  await tap('.collapse-button');
+  await tap('#narrowWidgets');
+  await check('bottom sheet with all enabled components', "return r.getElementById('widgetSheet').open&&r.querySelectorAll('#widgetSheet .widget-row').length>=6");
+  await tap('#widgetSheet .widget-button[aria-label=当天课程]');
+  await check('touch expansion reveals course entries', "return !!r.querySelector('#widgetSheet .widget-row.is-open .widget-entry')");
+  await screenshot('narrow-widgets');
+  await cdp.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await wait(`!${q}.getElementById('widgetSheet').open`);
+  await check('sheet restores focus', "return r.activeElement===r.getElementById('narrowWidgets')");
+  await tap('#narrowEdit');
+  await check('edit entry activates existing navigation and widget editors', "return r.getElementById('narrowEdit').getAttribute('aria-pressed')==='true'&&!!r.querySelector('#mainView .widget-edit-row')&&r.getElementById('navigation').classList.contains('is-editing')");
+  await run("r.getElementById('narrowEdit').click();r.getElementById('narrowOverview').click()");
+  for(const name of ['weather','courses','exams','assignments','cc98']){
+   await run(`r.querySelector('[data-overview-tab=${name}]').click()`);
+   await check('single '+name+' card',`const cards=[...r.querySelectorAll('[data-overview-card]')].filter(c=>getComputedStyle(c).display!=='none');return cards.length===1&&cards[0].dataset.overviewCard==='${name}';`);
+   if(name==='weather'||name==='courses')await screenshot('narrow-'+name);
+  }
+  await run("r.getElementById('settingsTrigger').click();r.getElementById('settingsDirectory').click()");
+  await check('single-column settings with directory open', "const p=r.getElementById('settingsPanel');return getComputedStyle(p).gridTemplateColumns.split(' ').length===1&&r.getElementById('settingsDirectory').getAttribute('aria-expanded')==='true'&&r.querySelector('.settings-nav').getBoundingClientRect().width>0");
+  await run("r.querySelector('[data-category=theme]').click()");
+  await check('directory selection opens the chosen category and closes the menu', "return r.getElementById('settingsTitle').textContent==='主题与外观'&&r.getElementById('settingsDirectory').getAttribute('aria-expanded')==='false'");
+  await check('settings editor fits its scroll area', "const p=r.querySelector('.settings-content');return p.scrollWidth<=p.clientWidth+1");
+  await run("r.getElementById('settingsDirectory').click()");
+  await screenshot('narrow-settings');
+  await run("r.getElementById('settingsClose').click()");
+  await wait(`!${q}.getElementById('settingsPanel').open`);
+  await tap('#secondaryView .topbar');
+  await wait(`!${q}.querySelector('.app').classList.contains('is-secondary')`);
+  await viewport(320);
+  await check('320px layout fits the viewport', "return innerWidth===320&&r.querySelector('.main-inner').scrollWidth<=innerWidth&&[...r.querySelectorAll('.narrow-home-actions button')].every(b=>b.scrollWidth<=b.clientWidth+1)");
+  await screenshot('narrow-home-320');
+  await run("r.getElementById('narrowWidgets').click()");
+  await viewport(601,false);
+  await check('crossing the breakpoint closes the sheet and restores the rail', "const rail=r.querySelector('#mainView>.widget-rail');return !r.getElementById('widgetSheet').open&&rail&&getComputedStyle(rail).display!=='none'");
+  await run("r.getElementById('mainView').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))");
+  await check('wide overview keeps its cards and right-click interaction', "return r.querySelector('.app').classList.contains('is-secondary')&&[...r.querySelectorAll('[data-overview-card]')].every(c=>getComputedStyle(c).display!=='none')");
+  if(cdp.errors.length)throw Error('Narrow page exceptions: '+JSON.stringify(cdp.errors));
+  console.log(JSON.stringify({demo:result.demo,narrow:result.narrow,errors:cdp.errors},null,2));
+  return;
+ }
  await run("r.getElementById('engineButton').click()");await delay(200);
  result.engineMenu=await run("const m=r.getElementById('engineMenu');r.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));const end=r.activeElement.dataset.engine;r.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));return {common:m.classList.contains('ui-select-menu'),role:m.getAttribute('role'),count:m.children.length,end,home:r.activeElement.dataset.engine};");if(!result.engineMenu.common||result.engineMenu.role!=='listbox'||result.engineMenu.home!=='Bing')throw Error('Engine common menu/keyboard failed');
  await run("r.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await delay(220);result.engineMenu.escape=await run("return r.getElementById('engineMenu').hidden&&r.activeElement===r.getElementById('engineButton')");if(!result.engineMenu.escape)throw Error('Engine Escape failed');
  await run("r.getElementById('engineButton').click();r.getElementById('engineMenu').querySelector('[data-engine=Google]').click()");await delay(220);result.engineMenu.selection=await run("return {engine:HomeDemo.backend.get('preferences',{}).engine,focus:r.activeElement===r.getElementById('searchInput')};");
  if(result.engineMenu.selection.engine!=='Google'||!result.engineMenu.selection.focus)throw Error('Engine selection/focus failed');
  result.searchOpacity=await run("return {setting:HomeDemo.theme().themes[0].visuals.searchOpacity,css:getComputedStyle(r.querySelector('.app')).getPropertyValue('--visual-searchOpacity').trim(),background:getComputedStyle(r.querySelector('.search-shell input')).backgroundColor};");if(result.searchOpacity.setting!==30||result.searchOpacity.css!=='0.3')throw Error('Search opacity is not 30%: '+JSON.stringify(result.searchOpacity));
- const screenshot=async name=>{await delay(300);const shot=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(shot.data,'base64'));};
  if(readme){
   const capture=async name=>{await delay(900);const shot=await cdp.call('Page.captureScreenshot',{format:'webp',quality:85});fs.writeFileSync(path.join(directory,name+'.webp'),Buffer.from(shot.data,'base64'));};
   await capture('demo-main');

@@ -87,4 +87,4 @@
 .app .collapse-button svg{display:block;margin:0}
 
 /* Explicit marker geometry avoids tiny font-dependent middle dots. */
-.nav-custom>.section-header .section-title::after,.nav-card.nav-custom .nav-card-label::after,.link-grid a.nav-custom::after{content:'';display:inline-block;width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:var(--theme-primary);margin-left:6px;vertical-align:middle;pointer-events:none}
+.nav-custom>.section-header .section-title::after,.nav-card.nav-custom .nav-card-label::after,.link-grid a.nav-custom::after{content:'';display:inline-block;width:5px;height:5px;flex:0 0 5px;background:var(--theme-primary);mask:url(../assets/material-dot.svg) center/8px no-repeat;margin-left:6px;vertical-align:middle;pointer-events:none}

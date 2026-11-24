@@ -35,3 +35,9 @@ input[type=range]{accent-color:var(--theme-primary);padding:0;width:100%}
 
 /* Keep the original 430px content breakpoint after adding viewport ink space. */
 @media(max-width:478px){html:is(.embedded,.demo-embedded) .actions{flex-direction:column}html:is(.embedded,.demo-embedded) .file-actions{width:100%}html:is(.embedded,.demo-embedded) .palette-options{grid-template-columns:1fr}}
+
+@media (max-width: 600px) {
+  html:is(.embedded, .demo-embedded) :is(body, #preview, button, input, select) {
+    border-color: transparent;
+  }
+}

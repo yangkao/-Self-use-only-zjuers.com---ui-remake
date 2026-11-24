@@ -19,7 +19,7 @@
     const root = host.attachShadow({mode:'open'});
     const stylesheet = document.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = resource('ui/style.css');
     const styleReady = new Promise((resolve,reject) => {
-      let pending=9;const loaded=()=>{if(--pending===0)resolve();};
+      let pending=10;const loaded=()=>{if(--pending===0)resolve();};
       stylesheet.onload = () => {report('内置样式加载完成');loaded();};
       stylesheet.onerror = () => reject(new Error('无法加载界面样式'));
       root.append(stylesheet);
@@ -32,6 +32,7 @@
       const cc98Style=document.createElement('link');cc98Style.rel='stylesheet';cc98Style.href=resource('ui/cc98.css');cc98Style.onload=loaded;cc98Style.onerror=()=>reject(new Error('无法加载论坛样式'));root.append(cc98Style);
       const surfaceStyle=document.createElement('link');surfaceStyle.rel='stylesheet';surfaceStyle.href=resource('ui/surfaces.css');surfaceStyle.onload=loaded;surfaceStyle.onerror=()=>reject(new Error('无法加载材质样式'));root.append(surfaceStyle);
       const emphasis=document.createElement('link');emphasis.rel='stylesheet';emphasis.href=resource('ui/emphasis.css');emphasis.onload=loaded;emphasis.onerror=()=>reject(new Error('无法加载控件反馈样式'));root.append(emphasis);
+      const narrow=document.createElement('link');narrow.rel='stylesheet';narrow.href=resource('ui/narrow.css');narrow.onload=loaded;narrow.onerror=()=>reject(new Error('无法加载窄屏样式'));root.append(narrow);
     });
     const bodyReady = wait(()=>Boolean(document.body)).then(()=>document.body.append(host));
     // Fonts must be registered outside the shadow tree for browser font lookup.

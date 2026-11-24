@@ -8,26 +8,12 @@ HomeControls.initialize(root);
 let saveQueue = Promise.resolve();
 function savePreferences() {
   const snapshot = {...prefs,folds:prefs.remember ? [...prefs.folds] : [false,false,false,false]};
-  saveQueue = saveQueue.then(() => HomeExternal.call('preferences-set',{value:snapshot})).catch(error => {
-    console.error('偏好保存失败',error); showMessage('设置保存失败，请检查扩展错误。');
+  saveQueue = saveQueue.then(() => HomeExternal.call('preferences-set',{value:snapshot})).then(()=>true).catch(error => {
+    console.error('偏好保存失败',error); showMessage('设置保存失败，请检查扩展错误。','error');return false;
   });
+  return saveQueue;
 }
-function showMessage(text) {const el = root.querySelector('.settings-message'); if (el) el.textContent = text;}
-const cardIcons = {
-  eagle: '<path d="M12 9 9 7 2 3l3 6 4 3-6-2 3 4 5 2-2 5 3-2 3 2-2-5 5-2 3-4-6 2 4-3 3-6-7 4-3 2Z"/><path d="m12 9 1-4 3-1-1 3-2 2M9 12l3 2 3-2"/>',
-  scholarship: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5ZM12 6v14M7 9h2M15 9h2"/>',
-  '教': '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5Z"/><path d="M12 6v14M6 9h3M15 9h3M6 12h3M15 12h3"/>',
-  '信': '<rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8M12 16v5M7 8a7 7 0 0 1 10 0M9 10a4 4 0 0 1 6 0"/><circle cx="12" cy="12" r=".6"/>',
-  '浙': '<path d="m3 10 9-6 9 6M5 10v10h14V10M9 20v-6h6v6M8 2v5"/>',
-  '学': '<path d="M3 4h12v16H3zM6 8h5M6 11h3"/><circle cx="16" cy="13" r="4"/><path d="m19 16 3 4"/>',
-  '习': '<path d="m2 8 10-5 10 5-10 5L2 8Zm4 2v7c4 3 8 3 12 0v-7M22 8v9"/>',
-  '工': '<path d="M14 4a5 5 0 0 0-6 6L3 15a3 3 0 0 0 4 4l5-5a5 5 0 0 0 6-6l-3 3-3-3 2-4Z"/>',
-  '其': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.1"/>',
-  weather: '<path d="M8 17H5a4 4 0 1 1 1-8 6 6 0 0 1 12 1 3.5 3.5 0 1 1 0 7H8Z"/>',
-  schedule: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 11h18M7 15h3M14 15h3M7 18h3"/>',
-  exam: '<path d="M6 3h9l4 4v14H6V3Zm9 0v5h4M9 12h7M9 15h4M9 18h6"/>',
-  assignments: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 3h6v4H9V3ZM8 12l2 2 5-5M8 17h8"/>'
-};
+function showMessage(text,tone) {HomeControls.feedback(root.querySelector('.settings-message'),text,tone);}
 let eagleInstance = 0;
 function eagleSvg() {
   const id = `qiushi-${++eagleInstance}`;
@@ -35,9 +21,10 @@ function eagleSvg() {
   // excludes the surrounding ring; white becomes transparent before tinting.
   return `<svg class="qiushi-eagle" viewBox="112 106 85 69" aria-hidden="true"><defs><clipPath id="${id}-crop"><path d="M114 108H196L184 145 156 175 127 145Z"/></clipPath><filter id="${id}-ink" color-interpolation-filters="sRGB"><feColorMatrix result="ink" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 0 0 0 1"/><feFlood flood-color="currentColor"/><feComposite operator="in" in2="ink"/></filter></defs><image href="${context.resource('assets/emblem.png')}" width="318" height="253" clip-path="url(#${id}-crop)" filter="url(#${id}-ink)"/></svg>`;
 }
-function iconSvg(key) { return key === 'eagle' ? eagleSvg() : HomeIcons.has(key) ? HomeIcons.svg(key) : `<svg viewBox="0 0 24 24" aria-hidden="true">${cardIcons[key]}</svg>`; }
+function iconSvg(key,className) { return key === 'eagle' ? eagleSvg() : HomeIcons.svg(key,className); }
+root.querySelectorAll('[data-home-symbol]').forEach(node => node.prepend(HomeIcons.element(node.dataset.homeSymbol)));
 
-const navController=HomeNavigationUI.initialize(root,context,{iconSvg,savePreferences});
+const navController=HomeNavigationUI.initialize(root,context,{iconSvg,savePreferences,onEditChange:syncEditEntry});
 
 const settings = {
   themes: {kicker:'LOCAL THEMES',title:'主题与壁纸',body:''},
@@ -55,32 +42,131 @@ const topbar = root.querySelector('.topbar');
 const topbarAnchor = document.createComment('main header location');
 topbar.before(topbarAnchor);
 const panel = root.getElementById('settingsPanel');
-const backdrop = root.getElementById('settingsBackdrop');
+const narrow = matchMedia('(max-width: 600px)');
+const overviewEntry = root.getElementById('narrowOverview');
+const editEntry = root.getElementById('narrowEdit');
+const overviewTabs = [...root.querySelectorAll('[data-overview-tab]')];
+const overviewCards = [...root.querySelectorAll('[data-overview-card]')];
+let activeCard = 'weather';
+let secondaryOrigin, settingsOrigin, settingsCard, homeScroll;
+let settingsClosing;
+function showOverviewCard(key = activeCard) {
+  activeCard = key;
+  for (const tab of overviewTabs) tab.setAttribute('aria-pressed', String(tab.dataset.overviewTab === key));
+  for (const card of overviewCards) card.hidden = narrow.matches && card.dataset.overviewCard !== key;
+}
+for (const tab of overviewTabs) tab.addEventListener('click', () => showOverviewCard(tab.dataset.overviewTab));
+narrow.addEventListener('change', () => showOverviewCard());
+showOverviewCard();
+function syncEditEntry(editing) {
+  editEntry.setAttribute('aria-pressed', String(editing));
+  editEntry.querySelector('span').textContent = editing ? '完成编辑' : '编辑首页';
+}
+editEntry.addEventListener('click', () => root.querySelector('.nav-edit-toggle').click());
 function setMainInert(value) {
   root.getElementById('mainView').inert=value;root.querySelector('.search-shell').inert=value;
   root.querySelector('.freshman-guide').inert=value;
 }
-function openSecondary() { secondary.prepend(topbar);body.classList.add('is-secondary'); secondary.inert=false; secondary.setAttribute('aria-hidden','false'); setMainInert(true); root.dispatchEvent(new CustomEvent('home-secondary-open')); }
-function closeSecondary() { if (panel.classList.contains('open')) return;topbarAnchor.after(topbar); body.classList.remove('is-secondary'); secondary.inert=true; secondary.setAttribute('aria-hidden','true'); setMainInert(false); root.dispatchEvent(new CustomEvent('home-secondary-close')); }
-function openSettings() { root.__settingsRouter?.open();panel.classList.add('open'); panel.inert=false; panel.setAttribute('aria-hidden','false'); backdrop.hidden = false; secondary.inert=true;root.getElementById('settingsClose').focus(); }
-function closeSettings() { root.__settingsRouter?.close();panel.classList.remove('open'); panel.inert=true; panel.setAttribute('aria-hidden','true'); backdrop.hidden = true; secondary.inert=false;root.getElementById('settingsTrigger').focus(); }
+function openSecondary(card) {
+  if (card) showOverviewCard(card);
+  if (body.classList.contains('is-secondary')) return;
+  secondaryOrigin = root.activeElement;
+  homeScroll = window.scrollY;
+  secondary.prepend(topbar);
+  body.classList.add('is-secondary');
+  secondary.inert = false;
+  secondary.setAttribute('aria-hidden', 'false');
+  setMainInert(true);
+  secondary.querySelector('.secondary-heading h1').focus({preventScroll:true});
+  root.dispatchEvent(new CustomEvent('home-secondary-open'));
+}
+function closeSecondary() {
+  if (panel.open) return;
+  topbarAnchor.after(topbar);
+  body.classList.remove('is-secondary');
+  secondary.inert = true;
+  secondary.setAttribute('aria-hidden', 'true');
+  setMainInert(false);
+  window.scrollTo({top:homeScroll,behavior:'instant'});
+  const target = secondaryOrigin?.isConnected && secondaryOrigin.getClientRects().length ? secondaryOrigin :
+    narrow.matches ? overviewEntry : root.getElementById('searchInput');
+  target.focus({preventScroll:true});
+  root.dispatchEvent(new CustomEvent('home-secondary-close'));
+}
+function openSettings(trigger) {
+  if(panel.open)return;
+  settingsOrigin=trigger||root.getElementById('settingsTrigger');
+  settingsCard=trigger?.closest('.info-card');
+  root.__settingsRouter?.open();
+  panel.inert=false;
+  panel.setAttribute('aria-hidden','false');
+  secondary.inert=true;
+  panel.showModal();
+  panel.classList.add('open');
+  root.getElementById('settingsClose').focus({preventScroll:true});
+}
+function closeSettings() {
+  if(settingsClosing)return settingsClosing;
+  if(!panel.open)return Promise.resolve();
+  const finish=()=>{
+    root.__settingsRouter?.close();
+    panel.close();
+    panel.classList.remove('open','closing');
+    panel.inert=true;
+    panel.setAttribute('aria-hidden','true');
+    secondary.inert=false;
+    settingsClosing=null;
+    const returnTo=settingsOrigin?.isConnected?settingsOrigin:
+      settingsCard?.querySelector('.card-state-action')||settingsCard?.querySelector('.source-heading');
+    (returnTo||root.getElementById('settingsTrigger')).focus({preventScroll:true});
+  };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    finish();
+    return Promise.resolve();
+  }
+  panel.getBoundingClientRect();
+  panel.classList.add('closing');
+  const slide=panel.getAnimations().find(animation=>animation.transitionProperty==='transform');
+  if(slide)return settingsClosing=slide.finished.then(finish,finish);
+  finish();
+  return Promise.resolve();
+}
 secondary.inert=true;panel.inert=true;
 root.addEventListener('contextmenu', event => {
   if (body.classList.contains('is-secondary') || navController.editing) return;
   if (event.target.closest('.preview-control, button, input, a, select')) return;
   event.preventDefault(); openSecondary();
 });
+overviewEntry.addEventListener('click', () => openSecondary());
 secondary.addEventListener('click', event => { if (!event.target.closest('.preview-control, button, a, .secondary-heading')) closeSecondary(); });
-root.getElementById('settingsTrigger').addEventListener('click', openSettings);
+root.getElementById('settingsTrigger').addEventListener('click',()=>openSettings());
+root.addEventListener('home-source-settings',event=>{
+  openSettings(event.detail.trigger);
+  root.__settingsRouter?.openSource(event.detail.key);
+});
 root.getElementById('settingsClose').addEventListener('click', closeSettings);
-backdrop.addEventListener('click', closeSettings);
-root.addEventListener('keydown', event => { if (event.key === 'Escape') { if (panel.classList.contains('open')) closeSettings(); else if (body.classList.contains('is-secondary')) closeSecondary(); } });
+panel.addEventListener('click',event=>{
+  if(event.target!==panel)return;
+  const box=panel.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeSettings();
+});
+panel.addEventListener('cancel',event=>{
+  event.preventDefault();
+  if(!root.__settingsRouter?.closeDirectory(true))closeSettings();
+});
+root.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
+  if (panel.classList.contains('open')) {
+    event.preventDefault();
+    if (!root.__settingsRouter?.closeDirectory(true)) closeSettings();
+  } else if (body.classList.contains('is-secondary')) closeSecondary();
+});
 const engineButton = root.getElementById('engineButton');
 const engineMenu = root.getElementById('engineMenu');
 const engineIcons = {
   Bing: '<path fill="currentColor" stroke="none" d="M5 2v17l5 3 10-6v-5l-10-4 2 6 4 2-6 3V5Z"/>',
   Google: '',
-  '浙大通': cardIcons.eagle,
+  '浙大通': '',
   '知乎': '',
   '有道': '<path d="M4 3h16v18H4z" fill="currentColor" stroke="none"/><path d="M7 7h10M11 5l-4 7M10 10h6v8M10 10v9M10 13h6M10 16h6" stroke="var(--theme-panel,#281733)" stroke-width="1.5"/>',
   'B站': '',
@@ -94,6 +180,7 @@ const engineIcons = {
 const engineReferences = {Google:'google', CSDN:'csdn', 'B站':'bilibili', '知乎':'zhihu'};
 let engineReferenceInstance = 0;
 function engineSvg(name) {
+  if (!Object.hasOwn(engineIcons,name)) return HomeIcons.svg('search');
   if (engineReferences[name]) {
     const id = `search-reference-${++engineReferenceInstance}`;
     // Alpha masks are extracted from the supplied PNGs without redrawing their
@@ -105,7 +192,7 @@ function engineSvg(name) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${engineIcons[name]}</svg>`;
 }
 engineButton.innerHTML = engineSvg('Bing');
-engineMenu.innerHTML = Object.keys(engineIcons).map(name => `<button type="button" data-engine="${name}" aria-pressed="${name === 'Bing'}" class="${name === 'Bing' ? 'selected' : ''}">${engineSvg(name)}<span>${name}</span><span class="engine-check" aria-hidden="true">✓</span></button>`).join('');
+engineMenu.innerHTML = Object.keys(engineIcons).map(name => `<button type="button" data-engine="${name}" aria-pressed="${name === 'Bing'}" class="${name === 'Bing' ? 'selected' : ''}">${engineSvg(name)}<span>${name}</span><span class="engine-check" aria-hidden="true">${HomeIcons.svg('check')}</span></button>`).join('');
 function populateEngineSetting() {
   const select = root.querySelector('.setting-select');
   if (select) {select.innerHTML = Object.keys(engineIcons).map(name => `<option>${name}</option>`).join(''); select.value = prefs.engine;}
@@ -249,28 +336,80 @@ root.getElementById('settingsBody').addEventListener('click',event => {
   if(action==='expand') expandAll();
   if(action==='reset') {Object.assign(prefs,HomeCore.preferences());expandAll();selectEngine(prefs.engine);applyVisuals();root.getElementById('settingsBody').innerHTML=settings.data.body;renderSettingsControls();}
   if(event.target.dataset.contrast) {prefs.contrast=event.target.dataset.contrast;applyVisuals();event.target.parentElement.querySelectorAll('button').forEach(button=>button.classList.toggle('selected',button===event.target));}
-  if(action || event.target.dataset.contrast) {savePreferences();showMessage('界面偏好已更新。');}
+  if(action || event.target.dataset.contrast) {
+    const output=root.querySelector('.settings-message');
+    HomeControls.feedback(output,'正在保存…');
+    void savePreferences().then(ok=>{if(ok)HomeControls.feedback(output,'界面偏好已更新。','success');});
+  }
 });
 const guideButton=root.querySelector('.freshman-guide');
 guideButton.setAttribute('aria-label','打开2026新生宝典');
 guideButton.addEventListener('click',()=>window.open(context.guideInfo.href,'_blank','noopener,noreferrer'));
 if(context.guideInfo.title)guideButton.dataset.tip=context.guideInfo.title;
-const tooltip=document.createElement('div');tooltip.className='nav-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');root.querySelector('.app').append(tooltip);
-function showTip(element) {
-  tooltip.textContent=element.dataset.tip;tooltip.hidden=false;
-  const rect=element.getBoundingClientRect();const left=Math.max(12,Math.min(innerWidth-tooltip.offsetWidth-12,rect.left));
-  tooltip.style.left=`${left}px`;tooltip.style.top=`${Math.max(8,rect.top-tooltip.offsetHeight-9)}px`;
+const tooltip=document.createElement('div');
+tooltip.className='nav-tooltip preview-control';
+tooltip.id='navigationTooltip';
+tooltip.setAttribute('aria-hidden','true');
+tooltip.setAttribute('role','tooltip');
+root.querySelector('.app').append(tooltip);
+let tipAnchor, tipToggle, tipTimer;
+function hideTip() {
+  clearTimeout(tipTimer);
+  tooltip.setAttribute('aria-hidden','true');
+  tipToggle?.setAttribute('aria-expanded','false');
+  tipToggle=tipAnchor=null;
 }
-root.addEventListener('pointerover',event=>{const el=event.target.closest('[data-tip]');if(el)showTip(el);});
-root.addEventListener('pointerout',()=>tooltip.hidden=true);
+function showTip(element,toggle=null) {
+  clearTimeout(tipTimer);
+  tipToggle?.setAttribute('aria-expanded','false');
+  tipAnchor=element;
+  tipToggle=toggle;
+  toggle?.setAttribute('aria-expanded','true');
+  tooltip.textContent=element.dataset.tip;
+  tooltip.setAttribute('aria-hidden','false');
+  const rect=element.getBoundingClientRect(),width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+  const left=Math.max(8,Math.min(document.documentElement.clientWidth-width-8,rect.left+(rect.width-width)/2));
+  const above=rect.top-height-6>=8;
+  const top=above?rect.top-height-6:Math.min(innerHeight-height-8,rect.bottom+6);
+  tooltip.dataset.placement=above?'above':'below';
+  tooltip.style.left=`${left}px`;tooltip.style.top=`${Math.max(8,top)}px`;
+}
+function deferTipClose() {
+  clearTimeout(tipTimer);
+  tipTimer=setTimeout(hideTip,160);
+}
+root.addEventListener('pointerover',event=>{
+  if(tooltip.contains(event.target)){clearTimeout(tipTimer);return;}
+  const el=event.target.closest('[data-tip]');
+  if(el&&event.pointerType!=='touch'&&!tipToggle)showTip(el);
+});
+root.addEventListener('pointerout',event=>{
+  const origin=event.target.closest('[data-tip],.nav-tooltip');
+  if(!tipToggle&&origin&&!origin.contains(event.relatedTarget)&&root.activeElement!==tipAnchor)deferTipClose();
+});
 root.addEventListener('focusin',event=>{const el=event.target.closest('[data-tip]');if(el)showTip(el);});
-root.addEventListener('focusout',()=>tooltip.hidden=true);
-window.addEventListener('scroll',()=>tooltip.hidden=true,{passive:true});
-window.addEventListener('resize',()=>tooltip.hidden=true,{passive:true});
+root.addEventListener('focusout',event=>{if(event.target===tipAnchor&&!tipAnchor.matches(':hover')&&!tooltip.matches(':hover'))deferTipClose();});
+root.addEventListener('click',event=>{
+  const toggle=event.target.closest('.nav-tip-toggle');
+  if(toggle){
+    if(toggle===tipToggle)hideTip();
+    else showTip(toggle.parentElement.querySelector('[data-tip]'),toggle);
+  }else if(tipToggle&&!tooltip.contains(event.target))hideTip();
+});
+root.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&tipAnchor){
+    hideTip();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+},true);
+root.addEventListener('home-secondary-open',hideTip);
+window.addEventListener('scroll',hideTip,{passive:true});
+window.addEventListener('resize',hideTip,{passive:true});
 selectEngine(prefs.engine);applyVisuals();renderSettingsControls();
 root.querySelector('video').muted=true;
 HomeCustomize.initialize(root,{...context,openSecondary,openSettings});
-root.__settingsBase={appearance(){root.getElementById('settingsBody').insertAdjacentHTML('beforeend',settings.appearance.body);renderSettingsControls();},editNavigation(){closeSettings();closeSecondary();if(!navController.editing)root.querySelector('.nav-edit-toggle').click();},reset(){Object.assign(prefs,HomeCore.preferences());expandAll();selectEngine(prefs.engine);applyVisuals();scheduleClock();savePreferences();}};
-if(globalThis.HomeWidgetsUI)HomeWidgetsUI.initialize(root,{...context,openSecondary,openSettings});
-if(globalThis.HomeSettings)HomeSettings.initialize(root,context);
+root.__settingsBase={appearance(){root.getElementById('settingsBody').insertAdjacentHTML('beforeend',settings.appearance.body);renderSettingsControls();},async editNavigation(){await closeSettings();closeSecondary();if(!navController.editing)root.querySelector('.nav-edit-toggle').click();if(narrow.matches)editEntry.focus();},reset(){Object.assign(prefs,HomeCore.preferences());expandAll();selectEngine(prefs.engine);applyVisuals();scheduleClock();return savePreferences();}};
+if(globalThis.HomeWidgetsUI)HomeWidgetsUI.initialize(root,{...context,narrow,openSecondary,openSettings});
+if(globalThis.HomeSettings)HomeSettings.initialize(root,{...context,narrow});
 }

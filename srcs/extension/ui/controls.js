@@ -54,7 +54,7 @@
    // same value again on blur. Consume only that one unchanged native commit;
    // real edits clear the marker and keep the original change handler intact.
    listen(input,'change',event=>{if(!event.isTrusted)return;const duplicate=record.committedValue!==null&&input.value===record.committedValue;record.committedValue=null;if(duplicate)event.stopImmediatePropagation();},true,record.listeners);
-   for(const direction of [1,-1]){const button=document.createElement('button'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');button.type='button';button.tabIndex=-1;button.setAttribute('aria-label',direction>0?'增加数值':'减少数值');svg.setAttribute('viewBox','0 0 12 9');svg.setAttribute('aria-hidden','true');path.setAttribute('d',direction>0?'M2 6 6 2 10 6':'M2 3 6 7 10 3');svg.append(path);button.append(svg);actions.append(button);record.buttons.push(button);listen(button,'pointerdown',event=>event.preventDefault(),undefined,record.listeners);listen(button,'click',()=>stepNumber(record,direction),undefined,record.listeners);}
+   for(const direction of [1,-1]){const button=document.createElement('button');button.type='button';button.tabIndex=-1;button.setAttribute('aria-label',direction>0?'增加数值':'减少数值');actions.append(button);record.buttons.push(button);listen(button,'pointerdown',event=>event.preventDefault(),undefined,record.listeners);listen(button,'click',()=>stepNumber(record,direction),undefined,record.listeners);}
    syncNumber(record);
   }
   function destroyNumber(record){record.destroyed=true;record.listeners.splice(0).forEach(remove=>remove());if(record.input.parentNode===record.wrap){if(record.wrap.parentNode)record.wrap.before(record.input);else record.input.remove();}record.wrap.remove();numbers.delete(record.input);}
@@ -93,7 +93,38 @@
   listen(root,'keydown',e=>{if(!opened)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close(true);return;}if(e.key==='Tab'){close(true);return;}const options=[...menu.querySelectorAll('button:not(:disabled)')],index=options.indexOf(root.activeElement||document.activeElement);let target;if(e.key==='ArrowDown')target=options[(index+1)%options.length];if(e.key==='ArrowUp')target=options[(index-1+options.length)%options.length];if(e.key==='Home')target=options[0];if(e.key==='End')target=options.at(-1);if(e.key.length===1&&!e.ctrlKey&&!e.altKey)target=options.find((b,n)=>n>index&&b.textContent.toLowerCase().startsWith(e.key.toLowerCase()))||options.find(b=>b.textContent.toLowerCase().startsWith(e.key.toLowerCase()));if(target){e.preventDefault();e.stopImmediatePropagation();target.focus();}},true);
   listen(root,'scroll',e=>{if(opened&&!menu.contains(e.target))close();},true);listen(window,'resize',()=>close());listen(window,'pagehide',event=>{if(event.persisted)close();else controller.destroy();});return controller;
  }
- global.HomeControls={initialize,bindMenu(root,options){initialize(root);return root.__homeControlsApi.bindMenu(options);}};if(location.protocol==='chrome-extension:')initialize(document);
+ const confirmations=new WeakMap();
+ function feedback(output,text,tone='info'){
+  if(!output)return;
+  output.classList.add('action-feedback');
+  output.dataset.feedback=tone;
+  output.textContent=text;
+ }
+ function confirmAction(trigger,text,accept,{label='确认',onCancel}={}){
+  const root=trigger.getRootNode();
+  confirmations.get(root)?.();
+  const region=document.createElement('div'),message=document.createElement('p'),actions=document.createElement('div');
+  const cancel=document.createElement('button'),confirm=document.createElement('button');
+  region.className='action-confirmation';region.setAttribute('role','group');region.setAttribute('aria-label','操作确认');
+  message.textContent=text;actions.className='form-actions';
+  cancel.type=confirm.type='button';cancel.textContent='取消';confirm.textContent=label;
+  actions.append(cancel,confirm);region.append(message,actions);
+  (trigger.closest('.form-actions,.custom-actions,.file-picker')||trigger).after(region);
+  const dismiss=(restoreFocus=false,confirmed=false)=>{
+   region.remove();confirmations.delete(root);
+   if(!confirmed)onCancel?.();
+   if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+  };
+  confirmations.set(root,dismiss);
+  cancel.onclick=()=>dismiss(true);
+  confirm.onclick=()=>{dismiss(true,true);accept();};
+  region.addEventListener('keydown',event=>{
+   if(event.key!=='Escape')return;
+   event.stopPropagation();event.preventDefault();dismiss(true);
+  });
+  cancel.focus();
+ }
+ global.HomeControls={initialize,feedback,confirmAction,dismissConfirmation(root){confirmations.get(root)?.();},bindMenu(root,options){initialize(root);return root.__homeControlsApi.bindMenu(options);}};if(location.protocol==='chrome-extension:')initialize(document);
 })(globalThis);
 
 

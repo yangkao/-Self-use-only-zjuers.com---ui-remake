@@ -24,8 +24,12 @@
 
 ## 页面、图标与标识
 
+- 交互图标采用 Google Material Symbols Outlined。图形来自 https://github.com/google/material-design-icons/tree/master/symbols/web 。本项目将所用 SVG 路径随包分发，并按主题着色和缩放。Apache License 2.0 全文见 `licenses/Material-Symbols-Apache-2.0.txt`。
+- 搜索引擎标识沿用图标统一前的图形。Google、知乎、B站和 CSDN 使用随包的 assets/search-reference-*.png 前景，浙大通使用原求是鹰。
+
 - 基础页面与导航：https://zjuers.com/；美化参考为维护者提供的「ZJUers 轻首页美化」。不随源码发布原站完整副本或原参考扩展包。
 - `ui/media/zjuers.png`、`favicon.ico` 来自 ZJUers 原站 `images/ico.png`、`images/favicon.ico`；浙江大学求是鹰来自维护者提供的校徽原图，运行时裁切换色；`assets/cc98.ico` 是 CC98 标识。
+- CC98 两个组合图标使用从原 CC98 标识和维护者提供的信封、火焰参考图提取的透明前景。派生资源为 assets/cc98-mark-mask.png、assets/cc98-unread-mask.png 和 assets/cc98-top-mask.png，运行时随主题着色。
 - `assets/reference-*.png` 是维护者提供的免费素材库图标截图，保留其轮廓，仅裁切／换色使用；其他线条 SVG 和天气图标由本项目绘制或按维护者参考重新实现。维护者已确认这些提供素材可用于本次发布，项目没有为未标明许可的图像另行宣称 GPL 授权。原始素材库地址与独立许可未附在提供文件中，不能将其说明为已核验的任意用途授权。
 - 标识用于指示来源与导航，不表示学校、平台或原作者背书。本项目代码许可不授予相应商标权。
 

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://yangkao.github.io/-Self-use-only-zjuers.com---ui-remake/">立即体验在线演示 ↗</a></strong>
+  <strong><a href="https://yangkao.github.io/-Self-use-only-zjuers.com---ui-remake/">立即体验在线演示 <img src="docs/images/material-open-in-new.svg" width="14" height="14" alt=""></a></strong>
   · <a href="https://github.com/yangkao/-Self-use-only-zjuers.com---ui-remake/releases/latest">下载扩展</a>
   · <a href="docs/demo.md">演示范围与说明</a>
 </p>

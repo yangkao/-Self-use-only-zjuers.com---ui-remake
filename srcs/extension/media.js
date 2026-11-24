@@ -3,7 +3,7 @@
   const allowedOrigin = 'https://zjuers.com';
   const host = document.getElementById('media');
   let generation = 0, active = null, sessionToken = '', objectURL = '', latestRequest = -1, cancelers = [];
-  let audioRequest=null,pendingMuted=true,playback=null,playbackTimer=null;
+  let audioRequest=null,pendingMuted=true,pendingPaused=false,playback=null,playbackTimer=null;
   let analysisController=null;
   let activeTheme=null,activeRequest=null,surfaceLayout=null,glass=null,glassSource=null,glassThemeKey='',surfaceVersion=0,vendorPromise=null;
   function glassLibrary(){
@@ -29,7 +29,7 @@
       else if(glassThemeKey!==themeKey){glassThemeKey=themeKey;glass.setTheme(nextTheme);}
     }catch(error){if(run!==surfaceVersion)return;releaseGlass();reply(request,'surface',{effective:'blend',reason:'请切换材质重试。'});}
   }
-  async function play(node,request){node.muted=request.muted!==false;if(document.hidden){node.pause();return;}try{await node.play();reply(request,'audio',{blocked:false});}catch(error){if(error.name!=='NotAllowedError'||node.muted)throw error;node.muted=true;await node.play();reply(request,'audio',{blocked:true});}}
+  async function play(node,request){node.muted=request.muted!==false;if(document.hidden||pendingPaused){node.pause();return;}try{await node.play();reply(request,'audio',{blocked:false});}catch(error){if(error.name!=='NotAllowedError'||node.muted)throw error;node.muted=true;await node.play();reply(request,'audio',{blocked:true});}finally{if(pendingPaused)node.pause();}}
   function clean() {
     releaseGlass();
     analysisController?.abort();analysisController=null;
@@ -92,7 +92,7 @@
     }
   }
   async function load(request) {
-    const serial = ++generation;pendingMuted=request.muted!==false; clean(); let reported = false;
+    const serial = ++generation;pendingMuted=request.muted!==false;pendingPaused=request.paused===true;clean();let reported = false;
     const failed = () => { if (serial !== generation || reported) return; reported = true; clean(); reply(request, 'error', { message: '本机壁纸无法读取' }); };
     try {
       const [saved, session] = await Promise.all([
@@ -124,7 +124,7 @@
       const ready = waitFor(node, type === 'video' ? 'loadeddata' : 'load', 'error');
       node.addEventListener('error', failed); host.append(node); active = node; node.src = url; await ready;
       if (serial !== generation) return;
-      if (type === 'video'){audioRequest={...request,muted:pendingMuted};playback=HomeMediaPlayback.create(node,{visible:()=>!document.hidden,play:()=>play(node,audioRequest),onFailure:()=>reply(request,'playback',{message:'视频恢复播放失败，请点击声音控件重试或刷新页面'})});await playback.sync();if(!document.hidden)playbackTimer=setInterval(()=>void playback?.check(),2000);}
+      if (type === 'video'){audioRequest={...request,muted:pendingMuted};playback=HomeMediaPlayback.create(node,{visible:()=>!document.hidden&&!pendingPaused,play:()=>play(node,audioRequest),onFailure:()=>reply(request,'playback',{message:'视频恢复播放失败，请重试播放或刷新页面'})});await playback.sync();if(!document.hidden)playbackTimer=setInterval(()=>void playback?.check(),2000);}
       if (serial !== generation) return;
       reply(request, 'ready');void syncSurface();
       if (request.analyze) {
@@ -143,6 +143,9 @@
     }
     if(event.source===parent&&event.origin===allowedOrigin&&request?.type==='WALLPAPER_AUDIO'&&request.token===sessionToken&&request.requestId===latestRequest&&typeof request.muted==='boolean'){
       pendingMuted=request.muted;if(active?.tagName==='VIDEO'&&audioRequest){audioRequest={...audioRequest,muted:request.muted};void play(active,audioRequest).catch(()=>reply(audioRequest,'audio',{blocked:true}));}return;
+    }
+    if(event.source===parent&&event.origin===allowedOrigin&&request?.type==='WALLPAPER_MOTION'&&request.token===sessionToken&&request.requestId===latestRequest&&typeof request.paused==='boolean'){
+      pendingPaused=request.paused;void playback?.sync();return;
     }
     if (event.source !== parent || event.origin !== allowedOrigin || !request || request.type !== 'WALLPAPER_LOAD' ||
       typeof request.token !== 'string' || !/^[a-f0-9]{32}$/.test(request.token) || !Number.isSafeInteger(request.requestId) ||

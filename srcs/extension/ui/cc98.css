@@ -136,3 +136,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cc98-card *, .cc98-card *::before, .cc98-card *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.cc98-directory input[type=search]::-webkit-search-cancel-button{appearance:none;width:14px;height:14px;background:currentColor;mask:url(../assets/material-close.svg) center/contain no-repeat}

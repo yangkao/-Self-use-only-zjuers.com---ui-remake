@@ -20,6 +20,100 @@
 /* Dense links keep their existing geometry and tiny lift, without the hard underline. */
 .app .link-grid a:is(:hover,:focus-visible){background:var(--soft-fill)!important;border-color:transparent!important;box-shadow:var(--soft-hover)!important}
 .app .link-grid a:focus-visible{box-shadow:var(--soft-focus)!important}
+.app.theme-custom .search-shell input::placeholder { color: var(--theme-text); opacity: .7; }
+.app .nav-tooltip {
+ pointer-events: auto;
+ opacity: 1;
+ visibility: visible;
+ transition: opacity .13s ease, visibility 0s linear;
+}
+.app .nav-tooltip::after { content: ''; position: absolute; inset-inline: 0; height: 7px; }
+.app .nav-tooltip[data-placement="above"]::after { top: 100%; }
+.app .nav-tooltip[data-placement="below"]::after { bottom: 100%; }
+.app .nav-tooltip[aria-hidden="true"] {
+ pointer-events: none;
+ opacity: 0;
+ visibility: hidden;
+ transition-delay: 0s,.13s;
+}
+.nav-link-cell { display: grid; min-width: 0; position: relative; }
+.nav-tip-toggle { display: none; }
+@media (any-pointer: coarse) {
+ .app #navigation:not(.is-editing) .nav-link-cell { grid-template-columns: minmax(0,1fr) auto; }
+ .app #navigation:not(.is-editing) .nav-tip-toggle {
+  display: grid; place-items: center; width: 26px; min-height: 44px; padding: 0;
+  color: var(--theme-muted); background: transparent; border: 0; border-radius: 7px;
+ }
+ .nav-tip-toggle svg { width: 15px; height: 15px; }
+}
+.app .settings-panel { margin: 0; left: auto; height: auto; max-width: none; max-height: none; padding: 0; }
+.app .settings-panel:not([open]) { display: none; }
+.app .settings-panel.open { transform: none; }
+.app .settings-panel.open.closing { transform: translateX(calc(100% + 20px)); pointer-events: none; }
+.app .settings-panel::backdrop { background: color-mix(in srgb,var(--theme-shadow) 40%,transparent); }
+@starting-style {
+ .app .settings-panel.open { transform: translateX(calc(100% + 20px)); }
+}
+.app .schedule-card .calendar-panel {
+ right: auto; width: min(326px,calc(100% - 16px)); max-width: none;
+ overflow: auto; overscroll-behavior: contain;
+ padding: 12px; scroll-padding: 8px;
+ opacity: 1; transform: translateY(0);
+ transition: opacity .15s ease,transform .15s ease,display .15s allow-discrete;
+}
+.app .schedule-card .calendar-panel[hidden] { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+@starting-style {
+ .app .schedule-card .calendar-panel:not([hidden]) { opacity: 0; transform: translateY(-4px); }
+}
+.app .calendar-grid { grid-template-columns: repeat(7,minmax(0,1fr)); }
+.app .calendar-day { min-width: 0; min-height: 36px; padding: 3px; }
+.app .calendar-panel .small-action { min-height: 44px; min-width: 44px; }
+.app .card-filter-label {
+ display: block; margin: 6px 0 12px; color: var(--theme-muted); font-size: 13px; line-height: 1.5;
+}
+.app .card-state-action {
+ min-height: 44px; padding-inline: 12px; background: var(--soft-fill);
+}
+.app .live-status .card-state-action { margin-inline-start: 8px; min-height: 29px; }
+@media (max-width:600px) {
+ .app .schedule-card .calendar-panel { width: calc(100% - 16px); }
+}
+.action-feedback:not(:empty) {
+ display: block; margin: 8px 0 14px; padding: 9px 12px;
+ border-radius: 8px; background: var(--soft-fill); color: var(--theme-text);
+ font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere;
+}
+.action-feedback:not(:empty)::before {
+ content: ''; display: inline-block; width: 15px; height: 15px; margin-inline-end: 6px;
+ vertical-align: -.15em; background: var(--theme-accent);
+ mask: url('../assets/material-dot.svg') center/9px no-repeat;
+}
+.action-feedback[data-feedback="success"]::before { mask-image: url('../assets/material-check.svg'); }
+.action-feedback[data-feedback="error"] { color: var(--theme-text); background: color-mix(in srgb,var(--theme-accent) 16%,transparent); }
+.action-feedback[data-feedback="error"]::before { mask: url('../assets/material-close.svg') center/contain no-repeat; }
+.action-confirmation {
+ margin: 10px 0 14px; padding: 10px 12px; border-radius: 8px;
+ background: var(--soft-fill); color: var(--theme-text); font-size: 13px; overflow-wrap: anywhere;
+}
+.action-confirmation p { margin: 0 0 8px; line-height: 1.5; }
+.action-confirmation button {
+ min-height: 38px; border: 0; padding: 6px 12px; border-radius: 7px;
+ background: var(--theme-card); color: var(--theme-text); font: inherit;
+}
+@media (max-width:600px) {
+ .app .nav-control-row button,.app .nav-more-action { min-width: 32px; min-height: 36px; }
+ .app .live-status .card-state-action { min-height: 38px; }
+}
+.home-controls .source-next-step {
+ background: color-mix(in srgb,var(--theme-primary) 24%,var(--theme-panel));
+ color: var(--theme-text); box-shadow: var(--soft-hover);
+}
+@media (forced-colors: active) {
+ .app :is(button,a,input,select,textarea,summary):focus-visible,
+ .home-controls :is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 2px solid Highlight !important; outline-offset: 2px;
+ }
+}
 .app .link-grid a:is(:hover,:focus-visible)::before{opacity:0}
 /* A source title can be an inline link; keep the glow local to that clickable text. */
 .app :is(.cc98-post-title,.card-top a,.live-row>a,.footer-about,.home-footer a){border-radius:4px}

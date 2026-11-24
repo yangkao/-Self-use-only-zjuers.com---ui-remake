@@ -4,9 +4,12 @@
   await HomeDemo.prepareWallpaper();
   const resource=HomeDemo.resource,host=document.createElement('div');host.id='zjuers-personal-host';const root=host.attachShadow({mode:'open'});host.style.visibility='hidden';document.body.prepend(host);
   const sheets=['style','controls','customization','details','widgets','navigation',...(globalThis.HomeSurface?['surfaces']:[]),...(globalThis.HomeCC98?['cc98']:[]),'emphasis'];
-  const styles=Promise.all(sheets.map(name=>new Promise((resolve,reject)=>{const e=document.createElement('link');e.rel='stylesheet';e.href=resource('ui/'+name+'.css');e.onload=resolve;e.onerror=reject;root.append(e);})));const overlay=document.createElement('style');overlay.textContent='.demo-wallpaper{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.app{min-height:100vh}';root.append(overlay);
+  const loadStyle=name=>new Promise((resolve,reject)=>{const e=document.createElement('link');e.rel='stylesheet';e.href=resource('ui/'+name+'.css');e.onload=resolve;e.onerror=reject;root.append(e);});
+  const styles=Promise.all(sheets.map(loadStyle));const overlay=document.createElement('style');overlay.textContent='.demo-wallpaper{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.app{min-height:100vh}';root.append(overlay);
   const [html,categories,initial]=await Promise.all([fetch(resource('ui/template.html')).then(r=>r.text()),fetch('navigation.json').then(r=>r.json()),HomeExternal.call('themes-get'),styles]);
-  const template=document.createElement('template');template.innerHTML=html;root.append(template.content.cloneNode(true));root.querySelectorAll('img').forEach(i=>i.src=resource('ui/media/zjuers.png'));
+  const template=document.createElement('template');template.innerHTML=html;
+  if(template.content.querySelector('.narrow-home-actions'))await loadStyle('narrow');
+  root.append(template.content.cloneNode(true));root.querySelectorAll('img').forEach(i=>i.src=resource('ui/media/zjuers.png'));
   const nav=await chrome.runtime.sendMessage({type:'HOME_NAV',action:'read',categories});if(!nav.ok)throw Error(nav.error);
   const prefs=await HomeExternal.call('preferences-get');initializeHome(root,{groups:nav.value.groups,guideInfo:{href:'https://zjuers.com/welcome/',title:'原站新生宝典'},prefs,resource,categories,navigationState:nav.value.state,initialThemeSettings:initial});
   getComputedStyle(root.querySelector('.app')).color;host.dataset.themeReady='true';host.style.visibility='visible';HomeExternal.initialize(root);

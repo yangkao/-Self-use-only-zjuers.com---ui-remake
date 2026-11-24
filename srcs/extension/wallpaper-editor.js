@@ -4,6 +4,9 @@
  let wallpaper={type:'builtin',path:''},node,url='',ratio=16/9,handleId='',serial=0,drag=null,visuals=HomeThemeCore.defaultTheme().visuals,preparedHandle=null,canApply=true;
  if(standalone&&params.has('reference'))HomeFileHandles.read(params.get('reference')).then(h=>preparedHandle=h).catch(e=>report(e.message));
  if(!standalone)document.documentElement.classList.add('embedded');
+ if(!standalone)document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.defaultPrevented)parent.postMessage({type:'SETTINGS_ESCAPE'},'https://zjuers.com');
+ });
  let previewFrame=null,heightFrame=null,lastEditorHeight=null;
  function queuePreviewResize(){if(previewFrame!==null)return;previewFrame=requestAnimationFrame(()=>{previewFrame=null;const box=$('preview'),width=box.clientWidth;if(!(width>0))return;const height=(Math.round(width/ratio*100)/100)+'px';if(box.style.height!==height)box.style.height=height;});}
  function queueEditorHeight(){if(heightFrame!==null)return;heightFrame=requestAnimationFrame(()=>{heightFrame=null;const style=getComputedStyle(document.documentElement),height=Math.ceil(document.body.getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));if(height===lastEditorHeight)return;lastEditorHeight=height;parent.postMessage({type:'EDITOR_HEIGHT',height},'https://zjuers.com');});}

@@ -14,6 +14,7 @@ class Node {
  get textContent(){return this.text+this.children.map(n=>n.textContent).join('');}
  get childNodes(){return this.children;}get firstChild(){return this.children[0];}get lastElementChild(){return this.children.at(-1);}
  setAttribute(k,v){this.attributes[k]=v;}addEventListener(){}dispatchEvent(){}focus(){}
+ getClientRects(){return [];}
  after(n){const a=this.parent.children;n.parent=this.parent;a.splice(a.indexOf(this)+1,0,n);}
  matches(selector){if(selector.startsWith('[data-')){const key=selector.slice(6,-1).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());return key in this.dataset;}if(selector.startsWith('.'))return selector.slice(1).split('.').every(x=>this.classList.contains(x));return this.tagName===selector;}
  querySelectorAll(selector){const result=[];const visit=node=>{for(const child of node.children){if(child.matches(selector))result.push(child);visit(child);}};visit(this);return result;}
@@ -25,10 +26,10 @@ test('complete dashboard initializes calendar, real cards and live settings toge
  for(const name of ['weather','schedule','exam','assignments']){const card=make('article',`${name}-card`);card.append(make('span','eyebrow'));app.append(card);}
  const heading=make('div','secondary-heading');heading.append(make('h1'));app.append(heading);
  const tab=make('button','settings-tab active');tab.dataset.tab='data';view.append(tab);
- view.getElementById=id=>id==='settingsBody'?settings:null;
+ view.getElementById=id=>({settingsBody:settings,secondaryView:app})[id]||null;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
  const state={config:{weatherConfigured:true,campusConfigured:true,location:{name:'杭州'}},entries:{now:{status:'ready',data:{temperature:19,text:'雾',humidity:80,visibility:2,attributions:['https://example.org/weather']}},rain:{status:'ready',data:{summary:'间歇性降雨还将持续110分钟'}},courses:{status:'ready',data:{items:[{title:'真实课程',date:today,period:'第1节',place:'紫金港东一'}]}},exams:{status:'ready',data:{items:[{title:'真实考试',date:'2099-10-10'}]}},assignments:{status:'ready',data:{items:[{title:'真实作业'}]}},quote:{status:'ready',data:{text:'实际名句',author:'作者',from:'作品'}}}};
- const context=vm.createContext({CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},module:{exports:{}},console,URL,Intl,Date,Promise,document:{hidden:false,createElement:tag=>new Node(tag),createElementNS:(_,tag)=>new Node(tag),addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>1,clearTimeout(){},chrome:{runtime:{getURL:p=>'chrome-extension://test/'+p,sendMessage:async()=>({ok:true,value:state})}}});
+ const context=vm.createContext({CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}},module:{exports:{}},console,URL,Intl,Date,Promise,matchMedia:()=>({matches:false,addEventListener(){}}),document:{hidden:false,createElement:tag=>new Node(tag),createElementNS:(_,tag)=>new Node(tag),addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>1,clearTimeout(){},chrome:{runtime:{getURL:p=>'chrome-extension://test/'+p,sendMessage:async()=>({ok:true,value:state})}}});
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/icons.js'),'utf8'),context);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/external.js'),'utf8'),context);
  context.module.exports.initialize(view);await new Promise(setImmediate);

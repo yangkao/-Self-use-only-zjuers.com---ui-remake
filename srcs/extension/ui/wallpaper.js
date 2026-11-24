@@ -24,7 +24,7 @@
     Object.assign(frame.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', border: '0', pointerEvents: 'none', display: 'none' });
     const token = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('');
     let requestId = 0, current = null, timer = null, disposed = false, failed = false;
-    let muted=true,surfaceLayout=null;
+    let muted=true,paused=false,surfaceLayout=null;
     function sendSurface(){if(current&&surfaceLayout&&!disposed&&!failed){const mapped=mapSurfaceLayout(surfaceLayout,frame);if(mapped)frame.contentWindow.postMessage({type:'WALLPAPER_SURFACE',token,requestId,...mapped},origin);}}
     function audio(blocked=false){root.dispatchEvent?.(new CustomEvent('wallpaper-audio',{detail:{blocked}}));}
     async function playBuiltin(){/* Static fallback has no audio. */}
@@ -33,7 +33,7 @@
       if (builtin) { builtin.style.display = '';builtin.autoplay=false;builtin.muted=true;builtin.poster=options.resource('assets/fallback.svg'); }
     }
     function send() {
-      if (current && !disposed && !failed) frame.contentWindow.postMessage({ type: 'WALLPAPER_LOAD', token, requestId, themeId: current.theme.id, ratio:Math.max(.3,Math.min(5,((document.documentElement?.clientWidth||scope.innerWidth||1600)/(scope.innerHeight||900)))), analyze: current.analyze,muted }, origin);
+      if (current && !disposed && !failed) frame.contentWindow.postMessage({ type: 'WALLPAPER_LOAD', token, requestId, themeId: current.theme.id, ratio:Math.max(.3,Math.min(5,((document.documentElement?.clientWidth||scope.innerWidth||1600)/(scope.innerHeight||900)))), analyze: current.analyze,muted,paused }, origin);
       sendSurface();
     }
     function fail(message) {
@@ -68,6 +68,10 @@
     return {
       sessionId: token,
       setSurface(layout){surfaceLayout=layout;sendSurface();},
+      setPaused(value){
+        paused=Boolean(value);
+        if(current&&!disposed&&!failed)frame.contentWindow.postMessage({type:'WALLPAPER_MOTION',token,requestId,paused},origin);
+      },
       setMuted(value){muted=value!==false;if(current)current.theme.muted=muted;if(!current||current.builtin||failed)void playBuiltin();else frame.contentWindow.postMessage({type:'WALLPAPER_AUDIO',token,requestId,muted},origin);},
       load(theme, { analyze = false } = {}) {
         requestId++; clearTimeout(timer); failed = false;
