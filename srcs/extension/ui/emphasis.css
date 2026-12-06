@@ -20,6 +20,7 @@
 /* Dense links keep their existing geometry and tiny lift, without the hard underline. */
 .app .link-grid a:is(:hover,:focus-visible){background:var(--soft-fill)!important;border-color:transparent!important;box-shadow:var(--soft-hover)!important}
 .app .link-grid a:focus-visible{box-shadow:var(--soft-focus)!important}
+.app .secondary-heading h1[tabindex="-1"]:focus { outline: none; }
 .app.theme-custom .search-shell input::placeholder { color: var(--theme-text); opacity: .7; }
 .app .nav-tooltip {
  pointer-events: auto;
@@ -38,7 +39,7 @@
 }
 .nav-link-cell { display: grid; min-width: 0; position: relative; }
 .nav-tip-toggle { display: none; }
-@media (any-pointer: coarse) {
+@media (any-pointer: coarse) and (any-hover: none) {
  .app #navigation:not(.is-editing) .nav-link-cell { grid-template-columns: minmax(0,1fr) auto; }
  .app #navigation:not(.is-editing) .nav-tip-toggle {
   display: grid; place-items: center; width: 26px; min-height: 44px; padding: 0;

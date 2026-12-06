@@ -4,7 +4,13 @@
  if(parent===window||!parent.HomeDemo){document.body.textContent='请从在线演示的设置中打开此页面。';return;}
  const D=parent.HomeDemo,origin=location.origin,kind=document.body.dataset.frame;
  const $=id=>document.getElementById(id),post=data=>parent.postMessage(data,origin);
- if(kind!=='thumbnail')document.documentElement.classList.add('demo-embedded');
+ if(kind!=='thumbnail'){
+  const mobile=parent.matchMedia('(max-width: 600px)');
+  const updateMobile=()=>document.documentElement.classList.toggle('demo-mobile',mobile.matches);
+  document.documentElement.classList.add('demo-embedded');
+  updateMobile();mobile.addEventListener('change',updateMobile);
+  window.addEventListener('pagehide',()=>mobile.removeEventListener('change',updateMobile),{once:true});
+ }
  const sendHeight=()=>{const style=getComputedStyle(document.documentElement);post({type:kind==='editor'?'EDITOR_HEIGHT':'SETTINGS_HEIGHT',height:Math.ceil(document.body.getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom))});};
  function colors(c){for(const [key,value]of Object.entries(c||{}))if(/^#[0-9a-f]{6}$/i.test(value))document.documentElement.style.setProperty('--theme-'+key,value);document.documentElement.dataset.themeReady='true';}
  const initial=D.theme().themes.find(t=>t.id===D.theme().activeId);HomeAppearance.apply(initial,document.documentElement);

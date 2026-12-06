@@ -23,7 +23,7 @@ node srcs/demo/server.cjs 8765 bin/demo
 - 7条示例未读、10条十大、最多500条新帖浏览、12个版面及概览、消息和签到日历；论坛入口链接到本地示例页。
 - 名句为原创演示文案，不冒用哲学家署名。
 
-示例由日期动态生成。默认时钟首次从当天09:20走时，便于任何时间体验当天剩余课程；可切换真实时间。演示时钟不是实际当前时间，请勿用这些信息安排出行或学习。
+示例由日期动态生成。时间栏显示当前北京时间。当天示例课程结束后，可到日历或学期课表查看示例。
 
 可体验主次切换、导航编辑／折叠、搜索、设置、主题／裁切／取色、组件、计时及课表／天气详情。搜索和已有导航链接会打开真实网站。账号表单禁用，配置导入导出、设备授权、替换新标签页和系统通知不在网页演示中启用。
 
@@ -48,6 +48,7 @@ python srcs/build-demo.py --source srcs/extension --output bin/demo
 $env:HOME_DEMO_SOURCE=(Resolve-Path srcs/extension).Path
 node --test tests/demo.test.cjs
 node srcs/demo/check.cjs --dir bin/demo --offline-bing
+node srcs/demo/check.cjs --dir bin/demo --mobile-refresh --offline-bing
 ```
 
 浏览器检查使用隔离的无头 Edge 资料，覆盖示例数量、必应加载／配色结果、导航编辑、组件添加、主题保存／恢复、课表／天气详情、禁用的凭据表单、CC98 的500条浏览上限及消息和签到、三个材质与纯色壁纸。报告和截图写入 `temp/demo-check-*`。`--offline-bing` 显式阻断必应图片以检查后备壁纸；去掉该参数可检查实际加载结果。无头浏览器的液态玻璃可能回退适度融合，报告会记录请求材质和实际材质。不访问个人浏览器资料。

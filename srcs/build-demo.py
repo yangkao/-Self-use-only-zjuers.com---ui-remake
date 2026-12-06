@@ -32,10 +32,8 @@ for p in list((SOURCE/'ui').rglob('*'))+list((SOURCE/'assets').rglob('*'))+list(
     if not p.is_file() or p.suffix=='.mp4':continue
     rel=p.relative_to(SOURCE);dest=TARGET/'app'/rel;dest.parent.mkdir(parents=True,exist_ok=True)
     # Build-time web adaptation only. The formal extension sources are unchanged.
-    if p.suffix=='.js' and (rel.parts[0]=='ui' or rel.as_posix() in ['widget-core.js','palette-editor.js']):
-        text=p.read_text(encoding='utf-8').replace('Date.now()','HomeDemo.now()').replace('new Date()','new Date(HomeDemo.now())')
-        if rel.as_posix()=='ui/widgets.js':
-            text=text.replace("url.replace(/\\/$/,'')+'/message'",'url')
+    if rel.as_posix()=='ui/widgets.js':
+        text=p.read_text(encoding='utf-8').replace("url.replace(/\\/$/,'')+'/message'",'url')
         dest.write_text(text,encoding='utf-8')
     elif p.name=='sources.html':
         text=p.read_text(encoding='utf-8').replace('href="account.html"','href="../frames/account.html"')
@@ -52,7 +50,9 @@ index=TARGET/'index.html'
 index.write_text(re.sub(r'<script src="(app/[^"]+)"></script>',lambda m:m.group(0) if (TARGET/m.group(1)).is_file() else '',index.read_text(encoding='utf-8')),encoding='utf-8')
 navigation=json.loads((SOURCE/'tests/navigation-fixture.json').read_text(encoding='utf-8'))
 from urllib.parse import urljoin
-for links in navigation.values():
+for group, links in navigation.items():
+    # This older test fixture still contains a retired link.
+    navigation[group]=links=[item for item in links if item.get('id')!='ttzx']
     for item in links:item['href']=urljoin('https://zjuers.com/',item['href'])
 (TARGET/'navigation.json').write_text(json.dumps(navigation,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 head='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../app/ui/controls.css"><link rel="stylesheet" href="../app/account.css"><link rel="stylesheet" href="../app/ui/surfaces.css"><link rel="stylesheet" href="../app/ui/emphasis.css"><style>html,body{background:transparent}html.demo-embedded{overflow:hidden;padding:24px;background:transparent}body{margin:0;padding:0;display:flow-root}main{padding:0;max-width:none;margin:0}input:disabled{opacity:.6}p{line-height:1.8}</style></head>'
@@ -67,7 +67,7 @@ for kind,body in frames.items():
     scripts=''.join(f'<script src="../app/{name}.js"></script>' for name in (['theme-core','ui/appearance','palette-sampling','palette-editor'] if kind=='editor' else ['theme-core','ui/appearance']) if (SOURCE/(name+'.js')).is_file())
     controls='<script src="../app/ui/controls.js"></script>' if kind!='thumbnail' else ''
     initialize='<script>HomeControls.initialize(document)</script>' if controls else ''
-    (TARGET/'frames'/(kind+'.html')).write_text(head+f'<body class="home-controls" data-frame="{kind}">'+body+scripts+controls+'<script src="../frame.js"></script>'+initialize+'</body></html>',encoding='utf-8')
+    (TARGET/'frames'/(kind+'.html')).write_text(head+f'<body class="home-controls" data-frame="{kind}">'+body+'<link rel="stylesheet" href="../mobile.css">'+scripts+controls+'<script src="../frame.js"></script>'+initialize+'</body></html>',encoding='utf-8')
 (TARGET/'.nojekyll').write_text('',encoding='utf-8')
 for p in TARGET.rglob('*.js'):subprocess.run(['node','--check',str(p)],check=True,capture_output=True)
 files=sorted(p for p in TARGET.rglob('*') if p.is_file())

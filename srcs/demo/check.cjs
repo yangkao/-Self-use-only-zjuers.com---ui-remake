@@ -21,6 +21,99 @@ let server,edge,cdp;const result={demo:path.relative(root,demoDir),requests:[]};
  const q="document.getElementById('zjuers-personal-host').shadowRoot";
  const run=code=>cdp.eval(`(async()=>{const r=${q};${code}})()`);
  const screenshot=async name=>{await delay(300);const shot=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(directory,name+'.png'),Buffer.from(shot.data,'base64'));};
+ if(process.argv.includes('--mobile-refresh')){
+  const assert=require('node:assert/strict');
+  await cdp.eval(`(() => {
+   const offset=12*3600000, started=Date.now()+offset-5000;
+   localStorage.setItem('zjuers-demo-v1:clock',JSON.stringify({real:false,offset}));
+   HomeDemo.backend.set('runtime',{oldTimer:{running:true,started}});
+  })()`);
+  await cdp.call('Page.reload');
+  await wait("document.documentElement.dataset.demoReady==='true'");
+  assert(await cdp.eval(`(() => {
+   const elapsed=Date.now()-HomeDemo.backend.get('runtime',{}).oldTimer?.started;
+   return Math.abs(HomeDemo.now()-Date.now())<1000 && elapsed>=5000 && elapsed<20000 &&
+     !localStorage.getItem('zjuers-demo-v1:clock') && !document.getElementById('demoClock');
+  })()`),'Old Demo data uses the real clock and preserves timer progress');
+  assert(await run("return !(await fetch('navigation.json').then(r=>r.json()).then(c=>Object.values(c).flat().some(i=>i.id==='ttzx'))) && ![...r.querySelectorAll('#navigation a')].some(a=>a.href==='https://tuotuzju.com/')"),'Removed upstream link');
+  const colorsMatch=(extra='true')=>run("const app=r.querySelector('.app'),outer=document.querySelector('.demo-toolbar');return ['background','panel','accent','text','muted','border','shadow'].every(k=>{const n='--theme-'+k,s=getComputedStyle(app).getPropertyValue(n);return s&&getComputedStyle(outer).getPropertyValue(n)===s}) && ("+extra+")");
+  assert(await colorsMatch(),'Initial toolbar theme');
+  for(const width of [390,320]){
+   await cdp.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
+   await cdp.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+   await wait('innerWidth==='+width);
+   assert(await run("const e=r.getElementById('searchInput');e.value='搜索 Search';e.focus();const s=getComputedStyle(e);return s.appearance==='none'&&parseFloat(s.lineHeight)===22&&s.paddingTop===s.paddingBottom&&e.getBoundingClientRect().height>=44"),'Mobile search line box');
+   await screenshot('search-'+width);
+   await run("r.getElementById('narrowOverview').click();r.getElementById('settingsTrigger').click()");
+   await delay(300);
+   assert(await run("const e=r.querySelector('.settings-content .ui-select-trigger');return e.getBoundingClientRect().height>=44"),'Compact settings controls keep usable height');
+   await run("r.querySelector('.settings-content').scrollTop=280;r.getElementById('settingsDirectory').click()");
+   assert(await run("const d=r.getElementById('settingsDirectory'),close=r.getElementById('settingsClose');return getComputedStyle(r.querySelector('.settings-header')).position==='static' && d.getBoundingClientRect().top>=0 && close.getBoundingClientRect().bottom<=75"),'Directory and close stay reachable on scroll');
+   await screenshot('directory-'+width);
+   await run("r.querySelector('[data-category=theme]').click()");
+   assert(await run("const p=r.querySelector('.theme-colors');return getComputedStyle(p).gridTemplateColumns.split(' ').length===2&&[...p.querySelectorAll('.color-hex')].every(e=>e.clientWidth>=65)"),'Two readable palette columns');
+   await run("r.querySelector('.theme-colors').scrollIntoView({block:'start'})");
+   await screenshot('palette-'+width);
+   await run("r.getElementById('settingsClose').click()");
+   await wait(`!${q}.getElementById('settingsPanel').open`);
+   await run("r.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  }
+  await run("r.getElementById('narrowOverview').click();r.getElementById('settingsTrigger').click();r.getElementById('settingsDirectory').click();r.querySelector('[data-category=theme]').click()");
+  const original=await run("return r.querySelector('.app').style.getPropertyValue('--theme-accent')");
+  await run("r.querySelector('[data-custom-action=create]').click()");
+  await wait(`[...${q}.querySelectorAll('.color-hex')].some(e=>!e.disabled)`);
+  const draftColor="const e=r.querySelector('.color-hex[data-custom-field=\"color.accent\"]');e.value='#bea1d4';e.dispatchEvent(new InputEvent('input',{bubbles:true}));";
+  await run(draftColor);
+  await delay(100);
+  assert(await colorsMatch("getComputedStyle(app).getPropertyValue('--theme-accent')==='#bea1d4'"),'Draft palette reaches toolbar');
+  await run("r.querySelector('[data-custom-action=cancel-draft]').click()");
+  await wait(`${q}.querySelector('.app').style.getPropertyValue('--theme-accent')===${JSON.stringify(original)}`);
+  assert(await colorsMatch(),'Cancelled draft restores toolbar');
+  await run("r.querySelector('[data-custom-action=create]').click()");
+  await wait(`[...${q}.querySelectorAll('.color-hex')].some(e=>!e.disabled)`);
+  await run(draftColor+"r.querySelector('[data-custom-action=save]').click()");
+  await wait("HomeDemo.theme().activeId!=='default'");
+  assert(await colorsMatch("getComputedStyle(app).getPropertyValue('--theme-accent')==='#bea1d4'"),'Saved theme reaches toolbar');
+  await run("r.querySelector('.theme-tile[data-theme-id=default]').click()");
+  await wait("HomeDemo.theme().activeId==='default'");
+  assert(await colorsMatch("getComputedStyle(app).getPropertyValue('--theme-accent')==="+JSON.stringify(original)),'Switching back restores toolbar');
+  for(const category of ['sources','data']){
+   await run("r.getElementById('settingsDirectory').click();r.querySelector('[data-category="+category+"]').click()");
+   const frames=await run("return [...r.querySelectorAll('#settingsBody iframe')].map(e=>e.title)");
+   for(const title of frames){
+    const frame=`[...${q}.querySelectorAll('#settingsBody iframe')].find(e=>e.title===${JSON.stringify(title)})`;
+    await cdp.eval(`${frame}.scrollIntoView({block:'center'})`);
+    await wait(`(() => {
+     const doc=${frame}.contentDocument;
+     return doc?.readyState==='complete' && doc.documentElement.classList.contains('demo-mobile');
+    })()`);
+    const size=await cdp.eval(`(() => {
+     const doc=${frame}.contentDocument,b=doc.querySelector('main button');
+     return {height:b.getBoundingClientRect().height,scrollWidth:doc.body.scrollWidth,width:doc.body.clientWidth};
+    })()`);
+    assert(size.height>=44 && size.scrollWidth<=size.width,'Mobile frame layout: '+title+' '+JSON.stringify(size));
+   }
+  }
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await wait('innerWidth===1440');
+  assert(await run("return r.getElementById('settingsClose').parentElement.matches('.settings-header') && r.getElementById('settingsDirectory').getBoundingClientRect().width===0"),'Wide settings header restored');
+  assert.deepEqual(cdp.errors,[]);
+  console.log(JSON.stringify({directory,mobileRefresh:'passed'}));
+  return;
+ }
+ // The older interaction and screenshot cases need a populated morning timetable.
+ // Freeze a morning start only in the test browser and let its minutes advance.
+ await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:`(() => {
+  const RealDate=Date, started=RealDate.now();
+  const day=new RealDate(started+8*3600000).toISOString().slice(0,10);
+  const morning=RealDate.parse(day+'T09:20:00+08:00');
+  globalThis.Date=class extends RealDate {
+   constructor(...args){super(...(args.length?args:[Date.now()]));}
+   static now(){return morning+RealDate.now()-started;}
+  };
+ })()`});
+ await cdp.call('Page.reload');
+ await wait("document.documentElement.dataset.demoReady==='true'");
  if(process.argv.includes('--ui-update')){
   const failures=[];
   const check=async (name,code)=>{if(!await run(code))failures.push(name);};

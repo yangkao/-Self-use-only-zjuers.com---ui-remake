@@ -1,0 +1,134 @@
+/* Narrow Demo only. Shared extension styles remain the base. */
+@media (max-width: 600px) {
+  .app .search-shell input {
+    appearance: none;
+    align-self: center;
+    box-sizing: border-box;
+    line-height: 22px;
+    padding-block: 0;
+    caret-color: var(--theme-accent);
+  }
+
+  .app .settings-header {
+    position: static;
+    display: block;
+    margin: 0 0 18px;
+    padding: 9px 0 0;
+    background: transparent;
+  }
+
+  .demo-settings-actions {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0 4px;
+  }
+
+  .demo-settings-actions::before {
+    content: '';
+    position: absolute;
+    inset: -10px -24px -10px;
+    background: linear-gradient(to bottom, var(--theme-panel) 80%, transparent);
+    pointer-events: none;
+  }
+
+  .app .demo-settings-actions :is(#settingsDirectory, #settingsClose) {
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--theme-panel);
+  }
+
+  .app .demo-settings-actions #settingsDirectory { padding-inline: 12px; }
+  .app .settings-panel .settings-nav { top: 66px; border-radius: 14px; padding: 6px; }
+  .app .settings-nav .settings-tree { margin-top: 0; }
+  .app .settings-nav .settings-category { min-height: 44px; padding: 8px 12px; border-radius: 8px; }
+
+  .app .settings-content { scroll-padding-top: 68px; }
+  .app .settings-section { margin-bottom: 24px; }
+  .app .settings-section-title { margin-bottom: 12px; }
+  .app .setting-row { margin-block: 12px; row-gap: 8px; }
+  .app .settings-content .setting-row:has(> :is(.setting-button, .ui-select, input[role=switch])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 44px;
+    column-gap: 10px;
+  }
+
+  .app .settings-content :is(.custom-button, .setting-button, .ui-select-trigger, .widget-add-row > button),
+  .demo-mobile .home-controls :is(button, input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=number])) {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .app .settings-content :is(.custom-input, .setting-select):not([type=checkbox], [type=range], [type=color]),
+  .app .settings-content .widget-setting-row > label {
+    min-height: 44px;
+  }
+
+  .app .settings-content :is(.widget-icon-action, .ui-number),
+  .demo-mobile .editor-controls .ui-number { min-height: 36px; }
+  .app .settings-content .widget-icon-action { min-width: 34px; }
+  .app .settings-content .widget-setting-row { gap: 4px; }
+  .app .settings-content .widget-setting-row > label { gap: 6px; overflow-wrap: anywhere; }
+  .app .settings-content .widget-setting-row > label input { flex: none; }
+
+  .app .settings-content .ui-number .ui-number-actions > button,
+  .demo-mobile .editor-controls .ui-number .ui-number-actions > button {
+    min-height: 18px;
+    min-width: 24px;
+    padding: 1px;
+  }
+
+  .app .settings-content input[role=switch]::before {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+
+  .app .settings-content .theme-colors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .app .settings-content .theme-colors .setting-row {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 7px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--theme-search) 45%, transparent);
+  }
+  .app .theme-colors .setting-row > div:first-child { margin-bottom: 4px; }
+  .app .theme-colors .color-pair {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 4px;
+  }
+  .app .theme-colors .color-pair input[type=color] { width: 28px; height: 36px; }
+  .app .settings-content .theme-colors .color-hex {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px !important;
+    font-family: monospace;
+    font-size: 12px;
+  }
+  .app .theme-colors .palette-lock { grid-column: 1 / -1; min-height: 38px; }
+  .app .settings-content .settings-section a[href] { display: inline-block; padding-block: 6px; }
+
+  .demo-mobile :is(.field-grid, .editor-controls, .solid-control, .file-actions) {
+    min-width: 0;
+  }
+  .demo-mobile .home-controls :is(.solid-control, .actions, .file-actions) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .demo-mobile .home-controls :is(input, button) { max-width: 100%; }
+  .demo-mobile .home-controls p { overflow-wrap: anywhere; }
+}
